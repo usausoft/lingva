@@ -156,7 +156,9 @@ impl Project {
     }
 
     pub fn export(&self) -> Result<Value> {
-        self.flat()?;
+        for dictionary in self.resources.values() {
+            local::validate_dictionary(dictionary)?;
+        }
         Ok(
             json!({"projectId":self.config.project_id,"environment":self.config.environment,"defaultLocale":self.config.default_locale,"fallbackLocale":self.config.fallback_locale,"resources":self.resources,"keyMetadata":self.metadata}),
         )
