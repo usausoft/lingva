@@ -355,6 +355,86 @@ fn import_can_create_and_roundtrip_a_fresh_portable_project() {
 }
 
 #[test]
+fn import_overlays_bare_resources_and_preserves_the_existing_project() {
+    let root = tempfile::tempdir().unwrap();
+    let original = serde_json::json!({
+        "projectId": "portable",
+        "environment": "stage",
+        "defaultLocale": "en",
+        "fallbackLocale": "en",
+        "resources": {
+            "en": {"home": {"title": "Old title", "body": "Keep the body"}},
+            "fr": {"home": {"title": "Titre existant"}}
+        },
+        "keyMetadata": {"home.title": {"description": "Page title", "status": "draft"}}
+    });
+    let project = root.path().join("project.json");
+    let original_bytes = serde_json::to_vec_pretty(&original).unwrap();
+    fs::write(&project, &original_bytes).unwrap();
+    fs::write(
+        root.path().join("patch.json"),
+        br#"{"en":{"home":{"title":"New title","caption":"Added"}}}"#,
+    )
+    .unwrap();
+    let merged = successful_json(
+        root.path(),
+        &[
+            "import",
+            "patch.json",
+            "--project",
+            "project.json",
+            "--output",
+            "merged.json",
+        ],
+    );
+    let mut expected = original;
+    expected["resources"]["en"]["home"]["title"] = "New title".into();
+    expected["resources"]["en"]["home"]["caption"] = "Added".into();
+    assert_eq!(merged, expected);
+    assert_eq!(fs::read(project).unwrap(), original_bytes);
+    let exported = successful_json(root.path(), &["export", "merged.json", "--format", "json"]);
+    assert_eq!(exported, expected);
+
+    let saved = fs::read(root.path().join("merged.json")).unwrap();
+    fs::write(
+        root.path().join("patch.json"),
+        br#"{"en":{"home.title":"First","home":{"title":"Second"}}}"#,
+    )
+    .unwrap();
+    let rejected = lingva(root.path())
+        .args(["import", "patch.json", "--output", "merged.json"])
+        .output()
+        .unwrap();
+    assert!(!rejected.status.success());
+    assert!(
+        String::from_utf8_lossy(&rejected.stderr).contains("collides with another flattened key")
+    );
+    assert_eq!(fs::read(root.path().join("merged.json")).unwrap(), saved);
+
+    fs::write(
+        root.path().join("patch.json"),
+        br#"{"en":{"home.title":"Collision with the base"}}"#,
+    )
+    .unwrap();
+    let rejected = lingva(root.path())
+        .args([
+            "import",
+            "patch.json",
+            "--project",
+            "merged.json",
+            "--output",
+            "merged.json",
+        ])
+        .output()
+        .unwrap();
+    assert!(!rejected.status.success());
+    assert!(
+        String::from_utf8_lossy(&rejected.stderr).contains("collides with another flattened key")
+    );
+    assert_eq!(fs::read(root.path().join("merged.json")).unwrap(), saved);
+}
+
+#[test]
 fn apply_rejects_invalid_locale_and_dictionary_before_any_write() {
     let root = tempfile::tempdir().unwrap();
     write_customer_project(root.path());

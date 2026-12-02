@@ -6,12 +6,13 @@
 use crate::{
     OutputFormat,
     api::LingvaApi,
-    config::{Config, DEFAULT_CONFIG_FILE},
+    config::{Config, ConfigDocument, DEFAULT_CONFIG_FILE},
     local::{self, Dictionary},
     project::{self, Project},
 };
 use anyhow::{Context, Result, bail};
 use clap::{Args, Subcommand, ValueEnum};
+use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -283,8 +284,12 @@ pub fn report(payload: &Value, args: &ArtifactArgs, text: String) -> Result<()> 
     } else {
         text
     };
+    write_report(args, &source)
+}
+
+fn write_report(args: &ArtifactArgs, source: &str) -> Result<()> {
     if let Some(path) = &args.output {
-        write_text(path, &source)?;
+        write_text(path, source)?;
     }
     println!("{source}");
     Ok(())
@@ -388,7 +393,10 @@ fn artifact(args: ArtifactArgs, kind: Artifact) -> Result<u8> {
             !args.no_metadata,
         )?,
         Artifact::Studio => studio(&payload)?,
-        _ => serde_json::to_string_pretty(&payload)?,
+        _ => {
+            write_report(&args, &serde_json::to_string_pretty(&payload)?)?;
+            return Ok(0);
+        }
     };
     // Code and HTML are artifacts, not a JSON report when --format is omitted.
     report(&payload, &args, text)?;
@@ -651,19 +659,18 @@ fn metadata(args: MetadataArgs) -> Result<u8> {
     Ok(u8::from(args.check && !missing.is_empty()))
 }
 
-fn patch_dictionary(base: &Dictionary, patch: &Dictionary) -> Dictionary {
-    let mut result = base.clone();
+fn patch_dictionary(base: &mut Dictionary, patch: Dictionary) {
     for (key, value) in patch {
-        let value = match (
-            result.get(key).and_then(Value::as_object),
-            value.as_object(),
-        ) {
-            (Some(base), Some(patch)) => Value::Object(patch_dictionary(base, patch)),
-            _ => value.clone(),
-        };
-        result.insert(key.clone(), value);
+        match (base.get_mut(&key), value) {
+            (Some(Value::Object(existing)), Value::Object(patch)) => {
+                patch_dictionary(existing, patch);
+            }
+            (Some(existing), next) => *existing = next,
+            (None, next) => {
+                base.insert(key, next);
+            }
+        }
     }
-    result
 }
 
 fn apply(args: ApplyArgs) -> Result<u8> {
@@ -673,7 +680,9 @@ fn apply(args: ApplyArgs) -> Result<u8> {
     local::flatten(&patch)?;
     let default = &project.resources[&project.config.default_locale];
     let next = if args.locale == project.config.default_locale {
-        patch_dictionary(default, &patch)
+        let mut next = default.clone();
+        patch_dictionary(&mut next, patch);
+        next
     } else {
         local::merge_missing(default, &patch)
     };
@@ -705,50 +714,67 @@ fn read_required_dictionary(path: &Path) -> Result<Dictionary> {
 }
 
 fn import(args: ImportArgs) -> Result<u8> {
-    let input = read_required_dictionary(&args.input)?;
-    let resources = input.get("resources").unwrap_or(&Value::Null);
-    let resources = if resources.is_null() {
-        Value::Object(input.clone())
-    } else {
-        resources.clone()
-    };
+    const METADATA_FIELDS: [&str; 5] = [
+        "projectId",
+        "environment",
+        "defaultLocale",
+        "fallbackLocale",
+        "keyMetadata",
+    ];
+    let mut input = read_required_dictionary(&args.input)?;
+    let resources =
+        match input.remove("resources") {
+            Some(resources) if !resources.is_null() => resources,
+            optional_null => {
+                if let Some(null) = optional_null {
+                    input.insert("resources".into(), null);
+                }
+                let bare = std::mem::take(&mut input);
+                input.extend(METADATA_FIELDS.iter().filter_map(|&field| {
+                    bare.get(field).map(|value| (field.into(), value.clone()))
+                }));
+                Value::Object(bare)
+            }
+        };
     let resources: BTreeMap<String, Dictionary> =
         serde_json::from_value(resources).context("Resources must map locales to dictionaries.")?;
     if resources.is_empty() {
         bail!("Import requires at least one locale.");
     }
     for dictionary in resources.values() {
-        local::flatten(dictionary)?;
+        local::validate_dictionary(dictionary)?;
     }
     let mut payload = if let Some(path) = &args.project {
         Project::load(path)?.export()?
     } else {
         json!({"projectId":args.project_id.as_deref().unwrap_or("imported-project"),"defaultLocale":resources.keys().next().unwrap(),"resources":{}})
     };
-    for field in [
-        "projectId",
-        "environment",
-        "defaultLocale",
-        "fallbackLocale",
-        "keyMetadata",
-    ] {
-        if let Some(value) = input.get(field) {
-            payload[field] = value.clone();
+    for field in METADATA_FIELDS {
+        if let Some(value) = input.remove(field) {
+            payload[field] = value;
         }
     }
     if let Some(id) = args.project_id {
         payload["projectId"] = json!(id);
     }
+    let target = payload["resources"]
+        .as_object_mut()
+        .context("Project resources must map locales to dictionaries.")?;
     for (locale, dictionary) in resources {
-        let base = payload["resources"]
-            .get(&locale)
-            .and_then(Value::as_object)
-            .cloned()
-            .unwrap_or_default();
-        payload["resources"][locale] = json!(patch_dictionary(&base, &dictionary));
+        match target.get_mut(&locale) {
+            Some(Value::Object(existing)) => {
+                patch_dictionary(existing, dictionary);
+                // A dotted key can collide with a nested path only after the merge.
+                local::validate_dictionary(existing)?;
+            }
+            Some(existing) => *existing = Value::Object(dictionary),
+            None => {
+                target.insert(locale, Value::Object(dictionary));
+            }
+        }
     }
     // Reject unsafe locale IDs and invalid identities before creating output.
-    let document = serde_json::from_value(payload.clone())?;
+    let document = ConfigDocument::deserialize(&payload)?;
     Config::from_document(
         crate::config::absolute_path(
             args.output

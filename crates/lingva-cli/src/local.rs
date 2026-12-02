@@ -282,48 +282,57 @@ fn normalized(value: Option<&Value>) -> Option<&str> {
         .filter(|value| !value.is_empty())
 }
 
+fn visit_dictionary(
+    prefix: &str,
+    dictionary: &Dictionary,
+    accept: &mut impl FnMut(&str, &Value) -> bool,
+) -> Result<()> {
+    for (key, value) in dictionary {
+        let path = if prefix.is_empty() {
+            key.clone()
+        } else {
+            format!("{prefix}.{key}")
+        };
+        if value.is_string() || is_variants(value) {
+            validate_key(&path)?;
+            if is_variants(value) {
+                let ids = value
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .filter_map(|item| item.get("id").and_then(Value::as_str))
+                    .collect::<Vec<_>>();
+                if ids.iter().collect::<BTreeSet<_>>().len() != ids.len() {
+                    bail!("Lingva translation \"{path}\" contains duplicate variant IDs.");
+                }
+            }
+            if !accept(&path, value) {
+                bail!("Lingva translation \"{path}\" collides with another flattened key.");
+            }
+        } else if let Some(object) = value.as_object() {
+            visit_dictionary(&path, object, accept)?;
+        } else {
+            bail!("Lingva translation \"{path}\" must be a string or a non-empty variant array.");
+        }
+    }
+    Ok(())
+}
+
 /// Flatten nested dictionaries into validated dotted keys.
 pub fn flatten(dictionary: &Dictionary) -> Result<BTreeMap<String, Value>> {
-    fn visit(
-        prefix: &str,
-        dictionary: &Dictionary,
-        output: &mut BTreeMap<String, Value>,
-    ) -> Result<()> {
-        for (key, value) in dictionary {
-            let path = if prefix.is_empty() {
-                key.clone()
-            } else {
-                format!("{prefix}.{key}")
-            };
-            if value.is_string() || is_variants(value) {
-                validate_key(&path)?;
-                if is_variants(value) {
-                    let ids = value
-                        .as_array()
-                        .unwrap()
-                        .iter()
-                        .filter_map(|item| item.get("id").and_then(Value::as_str))
-                        .collect::<Vec<_>>();
-                    if ids.iter().collect::<BTreeSet<_>>().len() != ids.len() {
-                        bail!("Lingva translation \"{path}\" contains duplicate variant IDs.");
-                    }
-                }
-                if output.insert(path.clone(), value.clone()).is_some() {
-                    bail!("Lingva translation \"{path}\" collides with another flattened key.");
-                }
-            } else if let Some(object) = value.as_object() {
-                visit(&path, object, output)?;
-            } else {
-                bail!(
-                    "Lingva translation \"{path}\" must be a string or a non-empty variant array."
-                );
-            }
-        }
-        Ok(())
-    }
     let mut output = BTreeMap::new();
-    visit("", dictionary, &mut output)?;
+    visit_dictionary("", dictionary, &mut |path, value| {
+        output.insert(path.into(), value.clone()).is_none()
+    })?;
     Ok(output)
+}
+
+/// Check the same path and leaf rules without copying translation values.
+pub fn validate_dictionary(dictionary: &Dictionary) -> Result<()> {
+    let mut visited = BTreeSet::new();
+    visit_dictionary("", dictionary, &mut |path, _| {
+        visited.insert(path.to_owned())
+    })
 }
 
 /// Insert one dotted translation key, creating only missing object parents.
