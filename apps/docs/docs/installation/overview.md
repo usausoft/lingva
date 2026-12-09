@@ -18,18 +18,28 @@ Lingva CLI **0.1.9** is available through the package registries and as native a
 [GitHub downloads](https://github.com/usausoft/lingva/releases/tag/cli/v0.1.9) ·
 [SHA256SUMS](https://github.com/usausoft/lingva/releases/download/cli/v0.1.9/SHA256SUMS)
 
-Install the standalone CLI once. It contains its own runtime; Node.js and
-Python are not required. On macOS/Linux, use the public Homebrew tap:
+Install the standalone CLI using one of the methods below. It includes its own
+runtime.
+
+### Homebrew (macOS and Linux) {#homebrew}
+
+The tap provides a prebuilt Lingva CLI binary for macOS and Linux.
+[Homebrew tap](https://github.com/usausoft/homebrew-tap)
 
 ```bash
 brew install usausoft/tap/lingva
-lingva --version
 ```
 
-Check the installed version with `lingva --version`. File declarations and
-`lingva document` require CLI **0.1.8** or newer.
-Homebrew does not install the JavaScript runtime/config bridge. See the
-[CLI reference](./cli.md) for differences and upgrade commands.
+### Cargo {#cargo}
+
+With the Rust toolchain installed, use Cargo to compile Lingva CLI **0.1.9**
+from source with the published lockfile. [crates.io release](https://crates.io/crates/lingva/0.1.9)
+
+```bash
+cargo install lingva --version 0.1.9 --locked
+```
+
+### Direct installers {#direct-installers}
 
 The direct installers below download the checksummed v0.1.9 engine from the
 public npm binary channel.
@@ -46,14 +56,23 @@ $env:LINGVA_CLI_VERSION = "0.1.9"
 irm https://unpkg.com/@lingva/cli@0.1.9/lingva-installer.ps1 | iex
 ```
 
-Cargo installs the version published on crates.io and compiles it locally with
-the Rust toolchain.
+### Verify the CLI {#verify-cli}
+
+After installation, check the installed version and the available document
+commands. For this release, the first command prints `lingva 0.1.9`.
 
 ```bash
-cargo install lingva
+lingva --version
+lingva document --help
 ```
 
-Then install only the runtime package used by the application:
+Translation file declarations and `lingva document` require CLI **0.1.8** or newer.
+Use portable YAML or JSON configs with the standalone CLI. For executable
+JavaScript or TypeScript configs, use the npm adapter. [CLI reference](./cli.md)
+
+### Application runtime {#application-runtime}
+
+Install the runtime package used by the application.
 
 <Tabs groupId="package-manager">
   <TabItem value="pnpm" label="pnpm" default>

@@ -18,19 +18,28 @@ Lingva CLI **0.1.9** доступен в реестрах пакетов и в �
 [Загрузки на GitHub](https://github.com/usausoft/lingva/releases/tag/cli/v0.1.9) ·
 [SHA256SUMS](https://github.com/usausoft/lingva/releases/download/cli/v0.1.9/SHA256SUMS)
 
-Установите самостоятельный CLI один раз. Он содержит собственную среду
-выполнения; Node.js и Python не требуются. В macOS/Linux используйте публичный
-репозиторий Homebrew:
+Установите самостоятельный CLI одним из способов ниже. Он включает собственную
+среду выполнения.
+
+### Homebrew (macOS и Linux) {#homebrew}
+
+Homebrew устанавливает готовый двоичный файл Lingva CLI для macOS или Linux.
+[Репозиторий Homebrew](https://github.com/usausoft/homebrew-tap)
 
 ```bash
 brew install usausoft/tap/lingva
-lingva --version
 ```
 
-Проверьте установленную версию командой `lingva --version`. Для объявления
-файлов переводов и команды `lingva document` нужен CLI **0.1.8** или новее.
-Homebrew не устанавливает мост для среды выполнения и конфигурации JavaScript.
-Различия и команды обновления описаны в [справочнике CLI](./cli.md).
+### Cargo {#cargo}
+
+Установите инструменты Rust и соберите Lingva CLI **0.1.9** из исходного кода с
+версиями зависимостей из опубликованного `Cargo.lock`. [Релиз на crates.io](https://crates.io/crates/lingva/0.1.9)
+
+```bash
+cargo install lingva --version 0.1.9 --locked
+```
+
+### Прямые установщики {#direct-installers}
 
 Установщики ниже скачивают движок версии 0.1.9 из публичного канала двоичных
 файлов npm и проверяют его контрольную сумму.
@@ -47,14 +56,25 @@ $env:LINGVA_CLI_VERSION = "0.1.9"
 irm https://unpkg.com/@lingva/cli@0.1.9/lingva-installer.ps1 | iex
 ```
 
-Cargo устанавливает версию, опубликованную на crates.io, и компилирует её
-локально с помощью инструментов Rust.
+### Проверка CLI {#verify-cli}
+
+После установки проверьте версию и список доступных команд для работы с
+документами. Для этого релиза первая команда выводит `lingva 0.1.9`.
 
 ```bash
-cargo install lingva
+lingva --version
+lingva document --help
 ```
 
-Затем установите только пакет среды выполнения, который использует приложение:
+Для объявления файлов переводов и команды `lingva document` нужен CLI
+**0.1.8** или новее.
+Для самостоятельного CLI используйте переносимые конфигурации YAML или JSON.
+Для исполняемых конфигураций JavaScript и TypeScript используйте адаптер npm.
+[Справочник CLI](./cli.md)
+
+### Среда выполнения приложения {#application-runtime}
+
+Установите пакет среды выполнения, который использует приложение.
 
 <Tabs groupId="package-manager">
   <TabItem value="pnpm" label="pnpm" default>

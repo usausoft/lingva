@@ -34,7 +34,8 @@ Homebrew устанавливает самостоятельный клиент�
 
 ### npm, Python или Rust {#npm-python-or-rust}
 
-Выберите один способ установки:
+Выберите один способ установки. Cargo собирает CLI **0.1.9** с версиями
+зависимостей из опубликованного `Cargo.lock`. [Релиз на crates.io](https://crates.io/crates/lingva/0.1.9)
 
 ```bash
 pnpm add -D --allow-build=@lingva/cli @lingva/cli@0.1.9
@@ -43,8 +44,8 @@ pnpm exec lingva --version
 python -m pip install lingva-cli==0.1.9
 lingva --version
 
-# Builds the crates.io release with the Rust toolchain.
-cargo install lingva
+cargo install lingva --version 0.1.9 --locked
+lingva --version
 ```
 
 При миграции Python сначала обновите `lingva-sdk` до версии, содержащей только библиотеку для приложений, затем установите или принудительно переустановите `lingva-cli`. Старые версии SDK предоставляли тот же консольный скрипт; их последующее удаление могло удалить и его.
