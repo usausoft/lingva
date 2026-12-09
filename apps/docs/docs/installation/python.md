@@ -6,7 +6,7 @@ sidebar_position: 9
 
 [`lingva-sdk`](https://pypi.org/project/lingva-sdk/) provides Lingva's Python
 translation runtime for backend services, workers, and applications. The
-separate [`lingva-cli` package](https://pypi.org/project/lingva-cli/0.1.8/)
+separate [`lingva-cli` package](https://pypi.org/project/lingva-cli/0.1.9/)
 provides repository translation commands by launching the shared Rust engine.
 Both support Python 3.9 and newer.
 
@@ -15,7 +15,7 @@ The two packages have separate responsibilities:
 - `lingva-cli`: a thin launcher for the standalone Rust `lingva` command
 - `lingva-sdk`: `LingvaClient` for reading validated locale bundles in Python code
 
-Runtime-only SDK 0.1.5 and CLI 0.1.8 have independent installation and release
+Runtime-only SDK 0.1.5 and CLI 0.1.9 have independent installation and release
 lifecycles. Earlier SDK versions bundled a CLI launcher; upgrade those first
 before installing the independent CLI.
 
@@ -25,7 +25,7 @@ Install the runtime and the optional async HTTP client:
 
 ```bash
 python -m pip install "lingva-sdk[http]"
-python -m pip install lingva-cli==0.1.8
+python -m pip install lingva-cli==0.1.9
 ```
 
 Use `python -m pip install lingva-sdk` when synchronous delivery is sufficient.
@@ -34,7 +34,7 @@ release:
 
 ```text
 lingva-sdk[http]==0.1.5
-lingva-cli==0.1.8
+lingva-cli==0.1.9
 ```
 
 If upgrading an older SDK installation that owns the `lingva` console script, upgrade the SDK
@@ -42,7 +42,7 @@ first and reinstall the CLI last:
 
 ```bash
 python -m pip install --upgrade "lingva-sdk[http]==0.1.5"
-python -m pip install --force-reinstall "lingva-cli==0.1.8"
+python -m pip install --force-reinstall "lingva-cli==0.1.9"
 ```
 
 This order prevents the older SDK's uninstall step from removing the new CLI's
@@ -307,7 +307,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
-      - run: python -m pip install lingva-sdk lingva-cli==0.1.8
+      - run: python -m pip install lingva-sdk lingva-cli==0.1.9
       - run: lingva pull
         env:
           LINGVA_API_KEY: ${{ secrets.LINGVA_API_KEY }}

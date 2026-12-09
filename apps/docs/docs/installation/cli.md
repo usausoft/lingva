@@ -8,17 +8,17 @@ The Rust `lingva` engine owns all customer commands. `@lingva/cli` (npm) and
 `lingva-cli` (Python) install and launch the same engine. `lingva-sdk` is the
 Python application runtime, not the CLI installer.
 
-This reference covers CLI `0.1.8` and the Python runtime SDK `0.1.5`.
-CLI `0.1.8` supports translation file declarations and includes
+This reference covers CLI `0.1.9` and the Python runtime SDK `0.1.5`.
+CLI `0.1.9` supports translation file declarations and includes
 `lingva document` for Markdown. Check `lingva --version` and
 `lingva <command> --help`.
 
 ## Installation and configuration {#installation-and-configuration}
 
-Install CLI **0.1.8** from a package registry or download a native archive.
-[npm](https://www.npmjs.com/package/@lingva/cli/v/0.1.8) · [PyPI](https://pypi.org/project/lingva-cli/0.1.8/) ·
-[GitHub downloads](https://github.com/usausoft/lingva/releases/tag/cli/v0.1.8) ·
-[SHA256SUMS](https://github.com/usausoft/lingva/releases/download/cli/v0.1.8/SHA256SUMS)
+Install CLI **0.1.9** from a package registry or download a native archive.
+[npm](https://www.npmjs.com/package/@lingva/cli/v/0.1.9) · [PyPI](https://pypi.org/project/lingva-cli/0.1.9/) ·
+[GitHub downloads](https://github.com/usausoft/lingva/releases/tag/cli/v0.1.9) ·
+[SHA256SUMS](https://github.com/usausoft/lingva/releases/download/cli/v0.1.9/SHA256SUMS)
 
 ### Homebrew (macOS and Linux) {#homebrew-macos-and-linux}
 
@@ -45,10 +45,10 @@ original GitHub release. No private GitHub credentials are needed to install.
 Choose one installation route:
 
 ```bash
-pnpm add -D --allow-build=@lingva/cli @lingva/cli@0.1.8
+pnpm add -D --allow-build=@lingva/cli @lingva/cli@0.1.9
 pnpm exec lingva --version
 
-python -m pip install lingva-cli==0.1.8
+python -m pip install lingva-cli==0.1.9
 lingva --version
 
 # Builds the crates.io release with the Rust toolchain.

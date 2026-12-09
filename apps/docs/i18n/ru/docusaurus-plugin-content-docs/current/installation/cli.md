@@ -6,16 +6,16 @@ sidebar_position: 10
 
 Движок `lingva` на Rust выполняет все клиентские команды. `@lingva/cli` (npm) и `lingva-cli` (Python) устанавливают и запускают один и тот же движок. `lingva-sdk` — библиотека для приложений Python, а не установщик CLI.
 
-Справочник описывает CLI `0.1.8` и Python SDK `0.1.5` для приложений. CLI
-`0.1.8` поддерживает объявления файлов переводов и команду `lingva document`
+Справочник описывает CLI `0.1.9` и Python SDK `0.1.5` для приложений. CLI
+`0.1.9` поддерживает объявления файлов переводов и команду `lingva document`
 для Markdown. Проверьте `lingva --version` и `lingva <command> --help`.
 
 ## Установка и конфигурация {#installation-and-configuration}
 
-Установите CLI **0.1.8** из реестра пакетов или скачайте готовый архив.
-[npm](https://www.npmjs.com/package/@lingva/cli/v/0.1.8) · [PyPI](https://pypi.org/project/lingva-cli/0.1.8/) ·
-[Загрузки на GitHub](https://github.com/usausoft/lingva/releases/tag/cli/v0.1.8) ·
-[SHA256SUMS](https://github.com/usausoft/lingva/releases/download/cli/v0.1.8/SHA256SUMS)
+Установите CLI **0.1.9** из реестра пакетов или скачайте готовый архив.
+[npm](https://www.npmjs.com/package/@lingva/cli/v/0.1.9) · [PyPI](https://pypi.org/project/lingva-cli/0.1.9/) ·
+[Загрузки на GitHub](https://github.com/usausoft/lingva/releases/tag/cli/v0.1.9) ·
+[SHA256SUMS](https://github.com/usausoft/lingva/releases/download/cli/v0.1.9/SHA256SUMS)
 
 ### Homebrew (macOS и Linux) {#homebrew-macos-and-linux}
 
@@ -37,10 +37,10 @@ Homebrew устанавливает самостоятельный клиент�
 Выберите один способ установки:
 
 ```bash
-pnpm add -D --allow-build=@lingva/cli @lingva/cli@0.1.8
+pnpm add -D --allow-build=@lingva/cli @lingva/cli@0.1.9
 pnpm exec lingva --version
 
-python -m pip install lingva-cli==0.1.8
+python -m pip install lingva-cli==0.1.9
 lingva --version
 
 # Builds the crates.io release with the Rust toolchain.

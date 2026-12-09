@@ -13,10 +13,10 @@ import TabItem from '@theme/TabItem';
 
 ## Начало работы {#get-started}
 
-Lingva CLI **0.1.8** доступен в реестрах пакетов и в виде готовых архивов.
-[npm](https://www.npmjs.com/package/@lingva/cli/v/0.1.8) · [PyPI](https://pypi.org/project/lingva-cli/0.1.8/) ·
-[Загрузки на GitHub](https://github.com/usausoft/lingva/releases/tag/cli/v0.1.8) ·
-[SHA256SUMS](https://github.com/usausoft/lingva/releases/download/cli/v0.1.8/SHA256SUMS)
+Lingva CLI **0.1.9** доступен в реестрах пакетов и в виде готовых архивов.
+[npm](https://www.npmjs.com/package/@lingva/cli/v/0.1.9) · [PyPI](https://pypi.org/project/lingva-cli/0.1.9/) ·
+[Загрузки на GitHub](https://github.com/usausoft/lingva/releases/tag/cli/v0.1.9) ·
+[SHA256SUMS](https://github.com/usausoft/lingva/releases/download/cli/v0.1.9/SHA256SUMS)
 
 Установите самостоятельный CLI один раз. Он содержит собственную среду
 выполнения; Node.js и Python не требуются. В macOS/Linux используйте публичный
@@ -32,19 +32,19 @@ lingva --version
 Homebrew не устанавливает мост для среды выполнения и конфигурации JavaScript.
 Различия и команды обновления описаны в [справочнике CLI](./cli.md).
 
-Установщики ниже скачивают движок версии 0.1.8 из публичного канала двоичных
+Установщики ниже скачивают движок версии 0.1.9 из публичного канала двоичных
 файлов npm и проверяют его контрольную сумму.
 
 ```bash
-curl --proto '=https' --tlsv1.2 -LsSf https://unpkg.com/@lingva/cli@0.1.8/lingva-installer.sh |
-  LINGVA_CLI_VERSION=0.1.8 sh
+curl --proto '=https' --tlsv1.2 -LsSf https://unpkg.com/@lingva/cli@0.1.9/lingva-installer.sh |
+  LINGVA_CLI_VERSION=0.1.9 sh
 ```
 
 Windows PowerShell:
 
 ```powershell
-$env:LINGVA_CLI_VERSION = "0.1.8"
-irm https://unpkg.com/@lingva/cli@0.1.8/lingva-installer.ps1 | iex
+$env:LINGVA_CLI_VERSION = "0.1.9"
+irm https://unpkg.com/@lingva/cli@0.1.9/lingva-installer.ps1 | iex
 ```
 
 Cargo устанавливает версию, опубликованную на crates.io, и компилирует её
@@ -145,7 +145,7 @@ lingva check
 | `@lingva/docusaurus` | Тонкий адаптер над средой выполнения JS                                            | Сайты Docusaurus и порталы документации                                  |
 | `@lingva/electron`   | Тонкий адаптер над средой выполнения JS                                            | Скрипты preload и интерфейсы renderer в Electron                         |
 | `lingva-sdk`         | Среда выполнения переводов Python (без CLI начиная с 0.1.5)                        | Серверные приложения, фоновые задачи и приложения Python                 |
-| `lingva-cli`         | Отдельный установщик клиентского CLI на Rust (0.1.8)                               | Инструменты разработки Python и CI                                       |
+| `lingva-cli`         | Отдельный установщик клиентского CLI на Rust (0.1.9)                               | Инструменты разработки Python и CI                                       |
 
 ## Рекомендуемый процесс {#recommended-flow}
 
