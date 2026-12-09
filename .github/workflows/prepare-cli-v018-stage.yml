@@ -1,0 +1,132 @@
+name: Prepare signed CLI v0.1.8 staging package
+
+on:
+  push:
+    branches:
+      - codex/prepare-cli-v018-stage
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: github.repository == 'usausoft/lingva'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+      attestations: write
+    env:
+      RELEASE_SHA: 79b7677f008a7ef5c4cfd7028f8ed5ccb92794de
+      NATIVE_RUN_ID: '48308098519'
+      PACKAGE_SUBJECT: pkg:npm/%40lingva/cli@0.1.8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Verify the original release revision and native build records
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "$RELEASE_SHA"
+          test "$(git diff --name-only "$RELEASE_SHA" HEAD)" = '.github/workflows/prepare-cli-v018-stage.yml'
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/cli/v0.1.8" --jq .object.sha)" = "$RELEASE_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$NATIVE_RUN_ID" |
+            jq -e --arg sha "$RELEASE_SHA" --arg repository "$GITHUB_REPOSITORY" '
+              .head_sha == $sha and .head_repository.full_name == $repository and
+              .head_branch == "cli/v0.1.8" and .event == "push" and .status == "completed" and
+              .path == ".github/workflows/release-cli.yml"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$NATIVE_RUN_ID/attempts/1/jobs?per_page=100" |
+            jq -e '
+              [.jobs[] | select(.name == "test / Rust quality" or (.name | startswith("Build ")))] as $checks |
+              ($checks | length == 6 and all(.conclusion == "success"))'
+
+      - name: Restore and verify all five original engine archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p packages/cli/assets
+          while read -r artifact_id archive digest; do
+            download="$RUNNER_TEMP/lingva-native-$artifact_id.zip"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact_id/zip" > "$download"
+            printf '%s  %s\n' "$digest" "$download" | sha256sum --check
+            test "$(unzip -Z1 "$download")" = "$archive"
+            unzip -p "$download" "$archive" > "packages/cli/assets/$archive"
+          done <<'ARCHIVES'
+          16286287580 lingva-x86_64-unknown-linux-musl.tar.gz 1a5a4dda8edb235c286f3efd215da08891d5de430d96d9fcd277044c695b335a
+          16286732103 lingva-aarch64-unknown-linux-gnu.tar.gz a0b818d6e8063d90c8cb5c96c38a7b743cdf66f9463e288e1e02f4852f326f14
+          16288267034 lingva-x86_64-apple-darwin.tar.gz dbf61d66d5ebbfd9538840376fff44e02e2d976e069c771cab92ddf6710e4a9b
+          16285953664 lingva-aarch64-apple-darwin.tar.gz c0accb82c0977878f4b6d1e6c51efb99d9908dc0a6c866beefa9427bf7406caf
+          16288176113 lingva-x86_64-pc-windows-msvc.zip 482a0add30683e97b2283f8cb54513b68cee7f88c55bc48046f70083d69b5d1b
+          ARCHIVES
+          (
+            cd packages/cli/assets
+            sha256sum lingva-* > SHA256SUMS
+          )
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.8.1
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build and verify the npm tarball
+        run: |
+          set -euo pipefail
+          node scripts/verify-cli-engine-version.mjs
+          node scripts/verify-cli-release-assets.mjs
+          pnpm --filter @lingva/core run build
+          pnpm --filter @lingva/cli run build
+          node scripts/verify-public-boundary.mjs packages/cli/dist
+          staging="$RUNNER_TEMP/lingva-npm-stage"
+          mkdir "$staging"
+          pnpm --filter @lingva/cli pack --pack-destination "$staging"
+          tarball="$staging/lingva-cli-0.1.8.tgz"
+          tar -xOzf "$tarball" package/package.json |
+            jq -e '.name == "@lingva/cli" and .version == "0.1.8" and .lingvaEngineVersion == "0.1.8"'
+          mkdir "$staging/verification"
+          tar -xzf "$tarball" -C "$staging/verification" package/assets
+          (
+            cd "$staging/verification/package/assets"
+            sha256sum --check SHA256SUMS
+          )
+          digest="$(sha512sum "$tarball" | cut -d ' ' -f 1)"
+          printf '%s  %s\n' "$digest" "$PACKAGE_SUBJECT" > "$staging/npm-subject.checksums"
+
+      - name: Sign npm package provenance
+        id: provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-checksums: ${{ runner.temp }}/lingva-npm-stage/npm-subject.checksums
+
+      - name: Read back the signed npm subject
+        env:
+          BUNDLE_PATH: ${{ steps.provenance.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          staging="$RUNNER_TEMP/lingva-npm-stage"
+          bundle="$staging/lingva-cli-0.1.8.sigstore.json"
+          jq -s -e 'if length == 1 then .[0] else error("Expected one provenance bundle") end' "$BUNDLE_PATH" > "$bundle"
+          read -r digest _ < "$staging/npm-subject.checksums"
+          jq -e --arg name "$PACKAGE_SUBJECT" --arg digest "$digest" '
+            .dsseEnvelope.payload | @base64d | fromjson |
+            .predicateType == "https://slsa.dev/provenance/v1" and
+            .subject == [{name: $name, digest: {sha512: $digest}}]' "$bundle"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lingva-cli-v0.1.8-npm-staging
+          path: |
+            ${{ runner.temp }}/lingva-npm-stage/lingva-cli-0.1.8.tgz
+            ${{ runner.temp }}/lingva-npm-stage/lingva-cli-0.1.8.sigstore.json
+          if-no-files-found: error
+          retention-days: 10
