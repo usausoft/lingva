@@ -62,27 +62,27 @@ test('the entire resolved graph excludes affected glob/minimatch/forge releases'
       if (!match) continue;
       const major = Number(match[2].split('.')[0]);
       if (match[1] === 'glob' && major >= 9) {
-        assert.equal(match[2], '14.0.2');
+        assert.equal(match[2], '14.0.6');
         checked++;
       }
       if (match[1] === 'minimatch' && major >= 7) {
-        assert.equal(match[2], '11.0.1');
+        assert.equal(match[2], '11.0.10');
         checked++;
       }
       if (match[1] === 'node-forge') {
-        assert.equal(match[2], '1.4.1');
+        assert.equal(match[2], '1.4.4');
         checked++;
       }
     }
   assert.ok(checked >= 3);
-  assert.equal(version(nuxt), '4.6.3');
+  assert.equal(version(nuxt), '4.6.4');
 });
 
 for (const [i, manifest] of globPaths.entries())
   test(`installed glob consumer${i} retains Promise and sync matching`, async (t) => {
     const dir = fixture(t),
       api = loaded(manifest);
-    assert.equal(version(manifest), '14.0.2');
+    assert.equal(version(manifest), '14.0.6');
     const opts = { cwd: dir, dot: true, nodir: true, mark: true, ignore: '**/node_modules/**/*' };
     const expected = ['.hidden.ts', 'src/deep/two.ts', 'src/one.ts'];
     assert.deepEqual((await api.glob('**/*.ts', opts)).sort(), expected);
@@ -104,6 +104,59 @@ test('installed Nitro archiver creates filtered ZIP entries through its glob int
   await complete;
   assert.deepEqual(names, ['src/one.ts']);
   assert.equal(Buffer.concat(chunks).subarray(0, 4).toString('hex'), '504b0304');
+});
+
+test('installed node-pre-gyp packages and reinstalls a local module with its resolved tar version', (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'lingva-native-archive-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(path.join(dir, 'compiled'));
+  writeFileSync(path.join(dir, 'compiled/fixture.node'), 'synthetic local module');
+
+  const preGyp = from(nft, '@mapbox/node-pre-gyp');
+  const requirePreGyp = createRequire(preGyp);
+  const packageCommand = requirePreGyp.resolve('./lib/package.js');
+  const installCommand = requirePreGyp.resolve('./lib/install.js');
+  const code = `
+    const { resolve, sep } = require('node:path');
+    const { pathToFileURL } = require('node:url');
+    const fail = (error) => {
+      process.exitCode = 1;
+      console.error(error.message);
+    };
+    process.on('unhandledRejection', fail);
+    const packageJson = {
+      name: 'fixture',
+      version: '1.0.0',
+      main: './compiled/fixture.node',
+      binary: {
+        module_name: 'fixture',
+        module_path: './compiled',
+        host: 'https://example.invalid/',
+        package_name: 'fixture.tar.gz'
+      }
+    };
+    require(process.argv[1])({ package_json: packageJson, opts: {} }, [], (error) => {
+      if (error) return fail(error);
+      const host = pathToFileURL(resolve('build/stage') + sep).href;
+      const installConfig = {
+        ...packageJson,
+        binary: { ...packageJson.binary, module_path: './installed', host }
+      };
+      require(process.argv[2])({ package_json: installConfig, opts: {} }, [], (error) => {
+        if (error) return fail(error);
+        console.log('Archive round trip complete');
+      });
+    });
+  `;
+  const result = spawnSync(process.execPath, ['-e', code, packageCommand, installCommand], {
+    cwd: dir,
+    encoding: 'utf8',
+    timeout: 5000,
+  });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Archive round trip complete/);
+  assert.equal(readFileSync(path.join(dir, 'installed/fixture.node'), 'utf8'), 'synthetic local module');
 });
 
 test('aborting the installed async glob stops further directory reads', async (t) => {
@@ -133,7 +186,7 @@ test('installed matcher retains TypeScript and Vue attribute matching forms', ()
   for (const parent of [estree, vue]) {
     const manifest = from(parent, 'minimatch'),
       api = loaded(manifest);
-    assert.equal(version(manifest), '11.0.1');
+    assert.equal(version(manifest), '11.0.10');
     assert.equal(api.minimatch('.config.ts', '*.ts', { dot: true }), true);
     assert.equal(api.minimatch('data-testid', 'data-*'), true);
     assert.equal(api.minimatch('aria-label', 'data-*'), false);
@@ -152,7 +205,7 @@ test('malformed PEM parsing is bounded in an isolated child', () => {
 
 test('the fixed forge keeps valid RSA signatures and rejects nested DigestInfo extras', () => {
   const forge = loaded(forgePath);
-  assert.equal(version(forgePath), '1.4.1');
+  assert.equal(version(forgePath), '1.4.4');
   const keys = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const privateKey = forge.pki.privateKeyFromPem(keys.privateKey.export({ type: 'pkcs1', format: 'pem' }));
   const publicKey = forge.pki.publicKeyFromPem(keys.publicKey.export({ type: 'spki', format: 'pem' }));
