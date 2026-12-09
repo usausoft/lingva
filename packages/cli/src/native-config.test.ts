@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
+import type { LingvaRuntimeConfig } from '@lingva/core';
 import { prepareNativeArguments } from './native-config';
 
 const configuration = {
@@ -67,6 +68,55 @@ test('file-backed executable configuration does not freeze imported generated re
   });
 });
 
+test('document apply forwards the key and input alongside a portable file layout', async () => {
+  await withConfig(async (root, config) => {
+    const translationFiles = [
+      { path: './messages/{locale}.yaml', format: 'yaml', keyPrefix: 'marketing' },
+      { path: './docs/{locale}.md', format: 'markdown', key: 'legal.terms.ts', sourcePath: './docs/terms.md' },
+    ] as const satisfies NonNullable<LingvaRuntimeConfig['translationFiles']>;
+    await writeFile(config, `export default ${JSON.stringify({ ...configuration, translationFiles })};\n`);
+    const prepared = await prepareNativeArguments([
+      'document',
+      'apply',
+      'legal.terms.ts',
+      '--input',
+      'review.md',
+      `--config=${config}`,
+    ]);
+    try {
+      assert.deepEqual(prepared.args.slice(0, 5), ['document', 'apply', 'legal.terms.ts', '--input', 'review.md']);
+      const converted = prepared.args[5]!.slice('--config='.length);
+      assert.equal(path.dirname(converted), root);
+      const document = JSON.parse(await readFile(converted, 'utf8'));
+      assert.deepEqual(document.translationFiles, translationFiles);
+      assert.equal(document.resources, undefined);
+    } finally {
+      await prepared.cleanup();
+    }
+    assert.deepEqual(await readdir(root), ['lingva.config.mjs']);
+  });
+});
+
+test('document get discovers the config without treating the key as a path', async () => {
+  await withConfig(async (root) => {
+    const cwd = process.cwd();
+    process.chdir(root);
+    try {
+      const prepared = await prepareNativeArguments(['document', 'get', '--', 'legal.terms.ts']);
+      try {
+        assert.deepEqual(prepared.args.slice(0, 3), ['document', 'get', '--config']);
+        assert.match(path.basename(prepared.args[3]!), /^\.lingva-native-.*\.json$/u);
+        assert.deepEqual(prepared.args.slice(4), ['--', 'legal.terms.ts']);
+      } finally {
+        await prepared.cleanup();
+      }
+    } finally {
+      process.chdir(cwd);
+    }
+    assert.deepEqual(await readdir(root), ['lingva.config.mjs']);
+  });
+});
+
 test('portable arguments and command help never evaluate executable configuration', async () => {
   await withConfig(async (root, config) => {
     await writeFile(config, 'throw new Error("config evaluated unexpectedly");\n');
@@ -77,6 +127,7 @@ test('portable arguments and command help never evaluate executable configuratio
       ['manifest', config, '--help'],
       ['extract', root, '--project', config, '-h'],
       ['validate', config, '--config', config, '--help'],
+      ['document', 'extract', 'legal.terms', '--config', config, '--help'],
     ]) {
       const prepared = await prepareNativeArguments(args);
       assert.deepEqual(prepared.args, args);

@@ -21,6 +21,7 @@ Customer commands execute in Rust:
 - `lingva metadata|apply|approve|studio|drafts|validate`
 - `lingva manifest|bundle|publish|invalidate|workflow`
 - `lingva types|helpers|export|import|extract`
+- `lingva document get|extract|apply`
 
 Install the published crate (requires Rust):
 
@@ -52,6 +53,10 @@ the CLI last prevents the older SDK's uninstall step from removing the shared
 console script. Project files and credentials require no data migration.
 
 ## Configuration and examples
+
+The [mixed translation files example](../../examples/file-translations/)
+uses configurable JSON and YAML dictionaries and keyed Markdown files. The
+portable config also accepts TOML, XML string resources, and CSV dictionaries.
 
 Use `lingva.config.yaml` as the portable command contract. JSON is also
 supported. The standalone Rust executable rejects executable JavaScript and

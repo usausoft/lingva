@@ -18,7 +18,7 @@ use crate::{
     local::{Dictionary, flatten, set_dotted, sort_object},
 };
 
-const STATE_FILE: &str = ".lingva/remote-state.json";
+pub const STATE_FILE: &str = ".lingva/remote-state.json";
 const STATE_SCHEMA_VERSION: u8 = 1;
 
 /// Last downloaded revision and dictionary for one locale.
@@ -57,9 +57,11 @@ impl RemoteState {
 
     /// Load compatible state or return a clean state when it is unusable.
     pub fn load(config: &Config) -> Self {
-        let parsed = fs::read_to_string(path(config))
-            .ok()
-            .and_then(|source| serde_json::from_str::<Self>(&source).ok());
+        Self::from_bytes(config, fs::read(path(config)).ok().as_deref())
+    }
+
+    pub fn from_bytes(config: &Config, source: Option<&[u8]>) -> Self {
+        let parsed = source.and_then(|source| serde_json::from_slice::<Self>(source).ok());
         parsed
             .filter(|state| {
                 state.schema_version == STATE_SCHEMA_VERSION
@@ -115,7 +117,7 @@ impl RemoteState {
     }
 }
 
-fn path(config: &Config) -> PathBuf {
+pub fn path(config: &Config) -> PathBuf {
     config
         .path
         .parent()

@@ -33,7 +33,7 @@ Supported targets: macOS arm64/x64, Linux arm64 GNU/x64 musl, Windows x64.
 Unsupported targets fail explicitly. Arguments and engine exit status are preserved.
 The adapter sets `LINGVA_CLI_INSTALL_CHANNEL=python` unless explicitly overridden;
 `lingva update` checks PyPI and recommends a pinned Python-package upgrade.
-All 23 customer commands belong to Rust, including `publish --dry-run`,
+All customer commands belong to Rust, including `publish --dry-run`,
 `publish --local-only`, and extraction diagnostics. Executable JS/TS configs still
 require the npm adapter; portable YAML/JSON behavior is identical across adapters.
 

@@ -12,6 +12,8 @@ use std::{
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 
+use crate::resource_files::{self, Catalog, TranslationFiles};
+
 pub const DEFAULT_CONFIG_FILE: &str = "lingva.config.yaml";
 pub const DEFAULT_ENVIRONMENT: &str = "dev";
 pub const DEFAULT_TRANSLATION_FILES: &str = ".lingva/translations/{locale}.json";
@@ -33,8 +35,8 @@ pub struct ConfigDocument {
     pub locales: Vec<String>,
     pub default_locale: Option<String>,
     pub fallback_locale: Option<String>,
-    #[serde(default = "default_translation_files")]
-    pub translation_files: String,
+    #[serde(default)]
+    pub translation_files: TranslationFiles,
     #[serde(default = "default_api_key_env")]
     pub api_key_env: String,
     pub api_url: Option<String>,
@@ -53,7 +55,7 @@ pub struct Config {
     pub locales: Vec<String>,
     pub default_locale: String,
     pub fallback_locale: String,
-    pub translation_files: String,
+    pub translation_files: TranslationFiles,
     pub api_url: Option<String>,
     pub api_key: Option<String>,
     pub settings: BTreeMap<String, serde_json::Value>,
@@ -61,9 +63,6 @@ pub struct Config {
 
 fn default_environment() -> String {
     DEFAULT_ENVIRONMENT.into()
-}
-fn default_translation_files() -> String {
-    DEFAULT_TRANSLATION_FILES.into()
 }
 fn default_api_key_env() -> String {
     DEFAULT_API_KEY_ENV.into()
@@ -159,19 +158,25 @@ impl Config {
         if !locales.contains(&fallback_locale) {
             bail!("Lingva \"fallbackLocale\" must be included in \"locales\".");
         }
-        let translation_files = non_empty(document.translation_files, "translationFiles")?;
-        if locales.len() > 1 && !translation_files.contains("{locale}") {
-            bail!(
-                "Lingva translationFiles must contain {{locale}} when multiple locales are configured."
-            );
-        }
+        let translation_files = match document.translation_files {
+            TranslationFiles::Legacy(path) => {
+                let path = non_empty(path, "translationFiles")?;
+                if locales.len() > 1 && !path.contains("{locale}") {
+                    bail!(
+                        "Lingva translationFiles must contain {{locale}} when multiple locales are configured."
+                    );
+                }
+                TranslationFiles::Legacy(path)
+            }
+            files => files,
+        };
         // Environment values deliberately override a checked-in compatibility
         // value. New configs never serialize a secret into `apiKey`.
         let api_key = env::var(&document.api_key_env)
             .ok()
             .filter(|value| !value.trim().is_empty())
             .or(document.api_key.filter(|value| !value.trim().is_empty()));
-        Ok(Self {
+        let config = Self {
             path,
             project_id,
             environment,
@@ -182,12 +187,25 @@ impl Config {
             api_url: document.api_url.filter(|value| !value.trim().is_empty()),
             api_key,
             settings: document.settings,
-        })
+        };
+        if let Some(files) = config.translation_files.declarations() {
+            resource_files::validate_declarations(&config, files)?;
+        }
+        Ok(config)
     }
 
     /// Resolve a locale template relative to the config file, not process CWD.
     pub fn translation_path(&self, locale: &str) -> PathBuf {
-        let candidate = PathBuf::from(self.translation_files.replace("{locale}", locale));
+        self.resolve_locale_path(
+            self.translation_files
+                .legacy()
+                .expect("legacy translation file"),
+            locale,
+        )
+    }
+
+    pub fn resolve_locale_path(&self, template: &str, locale: &str) -> PathBuf {
+        let candidate = PathBuf::from(template.replace("{locale}", locale));
         if candidate.is_absolute() {
             candidate
         } else {
@@ -195,7 +213,7 @@ impl Config {
         }
     }
 
-    /// Read from the configured resource owner, not an unused file shadow.
+    /// Read a legacy dictionary from its path or its inline resource owner.
     pub fn read_translation(&self, locale: &str) -> Result<crate::local::Dictionary> {
         if let Some(resources) = self.settings.get("resources") {
             let current = Config::load(&self.path)?;
@@ -211,7 +229,14 @@ impl Config {
         crate::local::read_dictionary(&self.translation_path(locale))
     }
 
-    /// Commit a validated resource plan through the recoverable batch owner.
+    pub fn catalog(&self) -> Result<Option<Catalog<'_>>> {
+        self.translation_files
+            .declarations()
+            .map(|files| Catalog::load(self, files))
+            .transpose()
+    }
+
+    /// Commit legacy resources through the recoverable batch owner.
     pub fn write_translations(
         &self,
         updates: &BTreeMap<String, crate::local::Dictionary>,

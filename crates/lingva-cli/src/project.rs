@@ -49,19 +49,23 @@ impl Project {
     }
 
     pub fn from_config(config: Config) -> Result<Self> {
-        let mut resources: BTreeMap<String, Dictionary> = match config.settings.get("resources") {
-            Some(resources) => serde_json::from_value(resources.clone())
-                .context("resources must map locales to JSON dictionaries.")?,
-            None => config
-                .locales
-                .iter()
-                .map(|locale| {
-                    Ok((
-                        locale.clone(),
-                        local::read_dictionary(&config.translation_path(locale))?,
-                    ))
-                })
-                .collect::<Result<_>>()?,
+        let mut resources: BTreeMap<String, Dictionary> = if let Some(catalog) = config.catalog()? {
+            catalog.resources()
+        } else {
+            match config.settings.get("resources") {
+                Some(resources) => serde_json::from_value(resources.clone())
+                    .context("resources must map locales to JSON dictionaries.")?,
+                None => config
+                    .locales
+                    .iter()
+                    .map(|locale| {
+                        Ok((
+                            locale.clone(),
+                            local::read_dictionary(&config.translation_path(locale))?,
+                        ))
+                    })
+                    .collect::<Result<_>>()?,
+            }
         };
         for locale in &config.locales {
             resources.entry(locale.clone()).or_default();
@@ -128,9 +132,12 @@ impl Project {
             if let Some(metadata) = self.metadata.get(key) { entry["metadata"] = metadata.clone(); }
             entry
         }).collect::<Vec<_>>();
-        Ok(
-            json!({"projectId":self.config.project_id,"defaultLocale":self.config.default_locale,"fallbackLocale":self.config.fallback_locale,"locales":locales,"keys":keys,"entries":entries}),
-        )
+        let mut manifest = json!({"projectId":self.config.project_id,"defaultLocale":self.config.default_locale,"fallbackLocale":self.config.fallback_locale,"locales":locales,"keys":keys,"entries":entries});
+        let documents = crate::documents::check(&self.config)?;
+        if !documents.is_empty() {
+            manifest["documents"] = serde_json::to_value(documents)?;
+        }
+        Ok(manifest)
     }
 
     pub fn bundle(&self, locale: &str, include_metadata: bool) -> Result<Value> {

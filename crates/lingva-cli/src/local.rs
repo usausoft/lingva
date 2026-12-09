@@ -69,6 +69,8 @@ pub struct SyncResult {
     pub locales: Vec<String>,
     pub has_drift: bool,
     pub files: Vec<SyncFile>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub documents: Vec<crate::documents::DocumentCheck>,
 }
 
 /// Validate the cross-SDK dotted-key contract.
@@ -365,6 +367,9 @@ pub fn set_dotted(dictionary: &mut Dictionary, key: &str, value: Value) -> Resul
 
 /// Plan or apply locale-structure synchronization from the default locale.
 pub fn sync(config: &Config, write: bool) -> Result<SyncResult> {
+    if let Some(files) = config.translation_files.declarations() {
+        return crate::resource_files::sync(config, files, write);
+    }
     let source = config.read_translation(&config.default_locale)?;
     flatten(&source)?;
     // Validate and plan every locale before the first mutation. A malformed
@@ -406,6 +411,7 @@ pub fn sync(config: &Config, write: bool) -> Result<SyncResult> {
         locales: config.locales.clone(),
         has_drift,
         files,
+        documents: Vec::new(),
     })
 }
 

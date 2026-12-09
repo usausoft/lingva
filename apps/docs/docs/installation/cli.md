@@ -8,9 +8,10 @@ The Rust `lingva` engine owns all customer commands. `@lingva/cli` (npm) and
 `lingva-cli` (Python) install and launch the same engine. `lingva-sdk` is the
 Python application runtime, not the CLI installer.
 
-This reference describes CLI `0.1.5` and runtime-only Python SDK
-`0.1.5`. Older installed packages may have a smaller command
-surface. Check `lingva --version` and `lingva <command> --help`.
+This reference covers CLI `0.1.5`, newer commands, and runtime-only Python SDK
+`0.1.5`. For file declarations and Markdown documents, use a CLI build that
+includes `lingva document`. Check `lingva --version` and
+`lingva <command> --help`.
 
 ## Installation and configuration {#installation-and-configuration}
 
@@ -102,9 +103,10 @@ cli:
 ```
 
 `projectId` and `environment` must be non-empty. Locale IDs must be safe
-filename/URL segments. Defaults must belong to `locales`; multiple locales
-require `{locale}` in `translationFiles`. Paths resolve relative to the config,
-not the shell's working directory. Missing locale dictionaries start empty.
+filename/URL segments. Defaults must belong to `locales`. A string
+`translationFiles` path requires `{locale}` for multiple locales. For mixed
+formats and Markdown, see [translation file formats](./configuration.md#translation-file-formats).
+Paths resolve relative to the config. Missing locale dictionaries start empty.
 Secrets belong in environment variables or saved credentials, not YAML.
 
 Most project commands take an optional first config path, defaulting to
@@ -237,18 +239,20 @@ Validation issue codes are `invalid_translation_key`,
 `missing_locale_translation`, `translation_contract_mismatch`,
 `missing_key_metadata`, `missing_key_description`, `missing_workflow_status`,
 `translated_key_missing_translator`, `reviewed_key_missing_reviewer`,
-`namespace_mismatch`, `missing_locale_variant`, `extra_locale_variant`, and
-`variant_metadata_mismatch`. Use these exact values with `--only`/`--ignore`.
+`namespace_mismatch`, `missing_locale_variant`, `extra_locale_variant`,
+`variant_metadata_mismatch`, and `missing_locale_document`. Use these exact
+values with `--only` and `--ignore`.
 
 `metadata` scaffolds default-locale keys and preserves existing descriptions,
 reviewers, and status. `--check` reports missing metadata with failure status;
 `--dry-run` never writes. Its `--output` names the metadata file, not a report.
 Statuses are `draft`, `translated`, `reviewed`, and `approved`.
 
-`apply` takes a locale JSON object. Default-locale input patches existing keys
-and synchronizes other locales unless `--no-sync`. Other-locale input replaces
-that locale's dictionary, then fills missing source keys; include all existing
-translations you want to retain. It never deletes namespace subtrees implicitly.
+`apply` takes a locale JSON object. With a list of file declarations, it
+patches the supplied keys in their owning files. Default-locale input also
+synchronizes other locales unless `--no-sync`. For a target locale using the
+legacy string path or inline resources, supply the full target dictionary.
+Lingva fills its missing source keys.
 
 Translation leaves are strings or non-empty arrays of `{id, text}` variants.
 Variant IDs are unique. Flattened keys are at most 200 ASCII characters, start

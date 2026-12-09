@@ -1,7 +1,7 @@
 # `@lingva/cli`
 
 The npm distribution adapter for Lingva's standalone Rust customer CLI. All
-23 customer commands execute in the native engine.
+All customer commands execute in the native engine.
 
 This adapter pins engine version **0.1.5**. Check `lingva --version` when
 upgrading an older installation; earlier releases expose fewer commands.
