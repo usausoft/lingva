@@ -1,0 +1,139 @@
+name: Prepare signed CLI v0.1.10 staging package
+
+on:
+  push:
+    branches:
+      - codex/prepare-cli-v010-stage
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: github.repository == 'usausoft/lingva'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+      attestations: write
+    env:
+      RELEASE_SHA: 418840207291763acba6b00119ba1030276ac645
+      NATIVE_RUN_ID: '48405388594'
+      PACKAGE_SUBJECT: pkg:npm/%40lingva/cli@0.1.10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Verify the original release revision and native build records
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "$RELEASE_SHA"
+          test "$(git diff --name-only "$RELEASE_SHA" HEAD)" = '.github/workflows/prepare-cli-v010-stage.yml'
+          gh api "repos/$GITHUB_REPOSITORY/pulls/18" |
+            jq -e --arg sha "$RELEASE_SHA" '
+              .merged and .merge_commit_sha == $sha and .base.ref == "main" and
+              .head.sha == "4a648395b1f6c8a2c5ebf75d4b9b2539b3f2621e"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$NATIVE_RUN_ID" |
+            jq -e --arg sha "$RELEASE_SHA" --arg repository "$GITHUB_REPOSITORY" '
+              .head_sha == $sha and .head_repository.full_name == $repository and
+              .head_branch == "main" and .event == "workflow_dispatch" and .status == "completed" and
+              .conclusion == "success" and
+              .path == ".github/workflows/release-cli.yml"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$NATIVE_RUN_ID/jobs?per_page=100" |
+            jq -e '
+              [.jobs[] | select(.name == "test / Rust quality" or (.name | startswith("Build ")))] as $checks |
+              ($checks | length == 6 and all(.conclusion == "success")) and
+              (.jobs | any(.name == "Publish complete npm binary channel and GitHub release" and .conclusion == "skipped"))'
+
+      - name: Restore and verify all five original engine archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p packages/cli/assets
+          while read -r artifact_id archive digest; do
+            download="$RUNNER_TEMP/lingva-native-$artifact_id.zip"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact_id/zip" > "$download"
+            printf '%s  %s\n' "$digest" "$download" | sha256sum --check
+            test "$(unzip -Z1 "$download")" = "$archive"
+            unzip -p "$download" "$archive" > "packages/cli/assets/$archive"
+          done <<'ARCHIVES'
+          16336507093 lingva-x86_64-unknown-linux-musl.tar.gz 3b8e02aa36efd7ffb30bfde58a7855370b44ea3159e51a5ad3309a4e55df4cd0
+          16335736876 lingva-aarch64-unknown-linux-gnu.tar.gz 66b38c5246da001b5c18e1c33fa476185ba40bd511a63261df13e68eb49e4d82
+          16334733784 lingva-x86_64-apple-darwin.tar.gz 64f77b95f2761e683230bbe73cd1bce0eb2c281f700f2a5934d5bd19b96506b1
+          16334753206 lingva-aarch64-apple-darwin.tar.gz cf59d0f1feef564fa718b29d2be60dd0b4b340f28032f3262b0aa6c94126e0bb
+          16336056200 lingva-x86_64-pc-windows-msvc.zip 65ae89818dd08b89afa14c1f6f19c38afbca304350fcb2bb9b691d20850e75b0
+          ARCHIVES
+          (
+            cd packages/cli/assets
+            sha256sum lingva-* > SHA256SUMS
+          )
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.8.1
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build and verify the npm tarball
+        run: |
+          set -euo pipefail
+          node scripts/verify-cli-engine-version.mjs
+          node scripts/verify-cli-release-assets.mjs
+          pnpm --filter @lingva/core run build
+          pnpm --filter @lingva/cli run build
+          node scripts/verify-public-boundary.mjs packages/cli/dist
+          staging="$RUNNER_TEMP/lingva-npm-stage"
+          mkdir "$staging"
+          pnpm --filter @lingva/cli pack --pack-destination "$staging"
+          tarball="$staging/lingva-cli-0.1.10.tgz"
+          tar -xOzf "$tarball" package/package.json |
+            jq -e '.name == "@lingva/cli" and .version == "0.1.10" and .lingvaEngineVersion == "0.1.10"'
+          tar -xOzf "$tarball" package/README.md > "$staging/README.md"
+          cmp packages/cli/README.md "$staging/README.md"
+          mkdir "$staging/verification"
+          tar -xzf "$tarball" -C "$staging/verification" package/assets
+          (
+            cd "$staging/verification/package/assets"
+            sha256sum --check SHA256SUMS
+          )
+          digest="$(sha512sum "$tarball" | cut -d ' ' -f 1)"
+          printf '%s  %s\n' "$digest" "$PACKAGE_SUBJECT" > "$staging/npm-subject.checksums"
+
+      - name: Sign npm package provenance
+        id: provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-checksums: ${{ runner.temp }}/lingva-npm-stage/npm-subject.checksums
+
+      - name: Read back the signed npm subject
+        env:
+          BUNDLE_PATH: ${{ steps.provenance.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          staging="$RUNNER_TEMP/lingva-npm-stage"
+          bundle="$staging/lingva-cli-0.1.10.sigstore.json"
+          jq -s -e 'if length == 1 then .[0] else error("Expected one provenance bundle") end' "$BUNDLE_PATH" > "$bundle"
+          read -r digest _ < "$staging/npm-subject.checksums"
+          jq -e --arg name "$PACKAGE_SUBJECT" --arg digest "$digest" '
+            .dsseEnvelope.payload | @base64d | fromjson |
+            .predicateType == "https://slsa.dev/provenance/v1" and
+            .subject == [{name: $name, digest: {sha512: $digest}}]' "$bundle"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lingva-cli-v0.1.10-npm-staging
+          path: |
+            ${{ runner.temp }}/lingva-npm-stage/lingva-cli-0.1.10.tgz
+            ${{ runner.temp }}/lingva-npm-stage/lingva-cli-0.1.10.sigstore.json
+          if-no-files-found: error
+          retention-days: 10
