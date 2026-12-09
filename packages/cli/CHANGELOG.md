@@ -1,3 +1,7 @@
+# 0.1.9
+
+- Correct the npm README to explain that the native engine version matches the installed CLI package version.
+
 # 0.1.8
 
 - Configure JSON, YAML, TOML, XML string resources, and CSV dictionaries through `translationFiles`. JSON remains the default.
