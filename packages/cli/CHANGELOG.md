@@ -1,3 +1,8 @@
+# 0.1.7
+
+- Configure JSON, YAML, TOML, XML string resources, and CSV dictionaries through `translationFiles`. JSON remains the default.
+- Load an entire Markdown document by key and use `lingva document get`, `extract`, and `apply` to work with its translations.
+
 # 0.1.6
 
 - Add `lingva auth sso --organization-id <id>` to verify Business organization SSO for the current native account and access token.
