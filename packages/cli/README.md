@@ -1,10 +1,10 @@
 # `@lingva/cli`
 
-The npm distribution adapter for Lingva's standalone Rust customer CLI. All
+The npm distribution adapter for Lingva's standalone Rust customer CLI.
 All customer commands execute in the native engine.
 
-This adapter pins engine version **0.1.5**. Check `lingva --version` when
-upgrading an older installation; earlier releases expose fewer commands.
+This adapter pins the native engine to the same version as `@lingva/cli`.
+Run `lingva --version` to confirm the installed engine version.
 
 ```bash
 pnpm add -D --allow-build @lingva/cli @lingva/cli
