@@ -4,7 +4,7 @@ Python installation adapter for the standalone Rust Lingva CLI. Requires Python
 3.9 or newer and a supported native platform. This package has no runtime SDK
 dependency and never implements or falls back to Python command logic.
 
-This version of the adapter pins CLI engine 0.1.9. Earlier `lingva-sdk` releases owned the console
+This version of the adapter pins CLI engine 0.1.10. Earlier `lingva-sdk` releases owned the console
 script; upgrade to runtime-only SDK 0.1.5 before installing this adapter. For
 development, use the editable installation below or a locally built wheel with
 a verified engine override.
