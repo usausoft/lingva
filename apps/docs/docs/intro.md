@@ -24,7 +24,7 @@ Lingva provides translation runtimes, a customer CLI, and portable translation r
 
 Swift, Kotlin, and Flutter clients are source previews. Their ecosystem registry releases remain planned. See [Native bundles](/installation/native-bundles).
 
-The npm and Python CLI adapters are released as `0.1.5`. Guides describe this checkout; use `lingva --version` to check your installed CLI.
+The npm and Python CLI adapters are available at version `0.1.8`. Check your installed CLI with `lingva --version`.
 
 <span id="how-to-use-lingva-today" />
 <span id="developer-experience-first" />

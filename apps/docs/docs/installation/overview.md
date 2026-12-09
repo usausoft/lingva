@@ -13,6 +13,11 @@ Start with **Remote**, Lingva's recommended delivery mode. Create an account and
 
 ## Get Started {#get-started}
 
+Lingva CLI **0.1.8** is available through the package registries and as native archives.
+[npm](https://www.npmjs.com/package/@lingva/cli/v/0.1.8) · [PyPI](https://pypi.org/project/lingva-cli/0.1.8/) ·
+[GitHub downloads](https://github.com/usausoft/lingva/releases/tag/cli/v0.1.8) ·
+[SHA256SUMS](https://github.com/usausoft/lingva/releases/download/cli/v0.1.8/SHA256SUMS)
+
 Install the standalone CLI once. It contains its own runtime; Node.js and
 Python are not required. On macOS/Linux, use the public Homebrew tap:
 
@@ -21,26 +26,28 @@ brew install usausoft/tap/lingva
 lingva --version
 ```
 
-Verify CLI version **0.1.5** or newer for the complete customer command surface.
+Check the installed version with `lingva --version`. File declarations and
+`lingva document` require CLI **0.1.8** or newer.
 Homebrew does not install the JavaScript runtime/config bridge. See the
 [CLI reference](./cli.md) for differences and upgrade commands.
 
-Direct installers download the checksummed engine from the public npm binary
-channel without requiring Node.js or Python:
+The direct installers below download the checksummed v0.1.8 engine from the
+public npm binary channel.
 
 ```bash
-curl --proto '=https' --tlsv1.2 -LsSf https://unpkg.com/@lingva/cli@latest/lingva-installer.sh | sh
+curl --proto '=https' --tlsv1.2 -LsSf https://unpkg.com/@lingva/cli@0.1.8/lingva-installer.sh |
+  LINGVA_CLI_VERSION=0.1.8 sh
 ```
 
 Windows PowerShell:
 
 ```powershell
-irm https://unpkg.com/@lingva/cli@latest/lingva-installer.ps1 | iex
+$env:LINGVA_CLI_VERSION = "0.1.8"
+irm https://unpkg.com/@lingva/cli@0.1.8/lingva-installer.ps1 | iex
 ```
 
-Rust developers may install the same binary from crates.io. This route compiles
-locally and therefore requires a Rust toolchain; application users should prefer
-the prebuilt installer above:
+Cargo installs the version published on crates.io and compiles it locally with
+the Rust toolchain.
 
 ```bash
 cargo install lingva
@@ -136,7 +143,7 @@ Select your SDK instead of `vanilla`. Local JavaScript setup generates `.lingva/
 | `@lingva/docusaurus` | Thin adapter over the JS runtime                                      | Docusaurus sites and docs portals                     |
 | `@lingva/electron`   | Thin adapter over the JS runtime                                      | Electron preload and renderer surfaces                |
 | `lingva-sdk`         | Python translation runtime (runtime-only since 0.1.5)                 | Python backends, workers, and applications            |
-| `lingva-cli`         | Separate installer for the Rust customer CLI (0.1.5)                  | Python developer tooling and CI                       |
+| `lingva-cli`         | Separate installer for the Rust customer CLI (0.1.8)                  | Python developer tooling and CI                       |
 
 ## Recommended Flow {#recommended-flow}
 

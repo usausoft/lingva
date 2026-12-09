@@ -8,12 +8,17 @@ The Rust `lingva` engine owns all customer commands. `@lingva/cli` (npm) and
 `lingva-cli` (Python) install and launch the same engine. `lingva-sdk` is the
 Python application runtime, not the CLI installer.
 
-This reference covers CLI `0.1.5`, newer commands, and runtime-only Python SDK
-`0.1.5`. For file declarations and Markdown documents, use a CLI build that
-includes `lingva document`. Check `lingva --version` and
+This reference covers CLI `0.1.8` and the Python runtime SDK `0.1.5`.
+CLI `0.1.8` supports translation file declarations and includes
+`lingva document` for Markdown. Check `lingva --version` and
 `lingva <command> --help`.
 
 ## Installation and configuration {#installation-and-configuration}
+
+Install CLI **0.1.8** from a package registry or download a native archive.
+[npm](https://www.npmjs.com/package/@lingva/cli/v/0.1.8) · [PyPI](https://pypi.org/project/lingva-cli/0.1.8/) ·
+[GitHub downloads](https://github.com/usausoft/lingva/releases/tag/cli/v0.1.8) ·
+[SHA256SUMS](https://github.com/usausoft/lingva/releases/download/cli/v0.1.8/SHA256SUMS)
 
 ### Homebrew (macOS and Linux) {#homebrew-macos-and-linux}
 
@@ -24,10 +29,9 @@ lingva --help
 ```
 
 The [public tap](https://github.com/usausoft/homebrew-tap) installs the same Rust
-engine, including an Apple Silicon binary. The commands below require **0.1.5**
-or newer; use `lingva --version` to verify after upgrading.
-Update with `brew update && brew upgrade lingva`;
-remove with `brew uninstall lingva`.
+engine, including an Apple Silicon binary. Check the installed version with
+`lingva --version` after upgrading. Update with `brew update && brew upgrade lingva`.
+Remove it with `brew uninstall lingva`.
 
 Homebrew installs the standalone Rust customer CLI, not framework runtimes,
 npm's executable JS/TS config bridge. Use portable YAML/JSON
@@ -41,13 +45,13 @@ original GitHub release. No private GitHub credentials are needed to install.
 Choose one installation route:
 
 ```bash
-pnpm add -D --allow-build=@lingva/cli @lingva/cli@0.1.5
+pnpm add -D --allow-build=@lingva/cli @lingva/cli@0.1.8
 pnpm exec lingva --version
 
-python -m pip install lingva-cli
+python -m pip install lingva-cli==0.1.8
 lingva --version
 
-# Compiles the same executable; requires Rust.
+# Builds the crates.io release with the Rust toolchain.
 cargo install lingva
 ```
 

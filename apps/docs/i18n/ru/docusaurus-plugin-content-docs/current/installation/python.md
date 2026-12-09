@@ -6,15 +6,16 @@ sidebar_position: 9
 
 [`lingva-sdk`](https://pypi.org/project/lingva-sdk/) предоставляет среду выполнения
 переводов Lingva для серверных сервисов, фоновых задач и приложений на Python.
-Отдельный пакет `lingva-cli` предоставляет команды для работы с переводами в
-репозитории, запуская общий движок на Rust. Оба поддерживают Python 3.9 и новее.
+Отдельный [пакет `lingva-cli`](https://pypi.org/project/lingva-cli/0.1.8/)
+предоставляет команды для работы с переводами в репозитории и запускает общий
+движок на Rust. Оба пакета поддерживают Python 3.9 и новее.
 
 У пакетов разные задачи:
 
 - `lingva-cli`: тонкая обёртка для запуска самостоятельной команды `lingva` на Rust
 - `lingva-sdk`: `LingvaClient` для чтения проверенных пакетов локалей в коде Python
 
-SDK 0.1.5, содержащий только среду выполнения, и CLI 0.1.5 устанавливаются и
+SDK 0.1.5, содержащий только среду выполнения, и CLI 0.1.8 устанавливаются и
 выпускаются независимо. Ранние версии SDK включали обёртку запуска CLI;
 обновите их перед установкой отдельного CLI.
 
@@ -24,7 +25,7 @@ SDK 0.1.5, содержащий только среду выполнения, и
 
 ```bash
 python -m pip install "lingva-sdk[http]"
-python -m pip install lingva-cli
+python -m pip install lingva-cli==0.1.8
 ```
 
 Используйте `python -m pip install lingva-sdk`, если достаточно синхронной
@@ -33,7 +34,7 @@ python -m pip install lingva-cli
 
 ```text
 lingva-sdk[http]==0.1.5
-lingva-cli==0.1.5
+lingva-cli==0.1.8
 ```
 
 Если вы обновляете старую установку SDK, которой принадлежит консольная команда
@@ -41,7 +42,7 @@ lingva-cli==0.1.5
 
 ```bash
 python -m pip install --upgrade "lingva-sdk[http]==0.1.5"
-python -m pip install --force-reinstall "lingva-cli==0.1.5"
+python -m pip install --force-reinstall "lingva-cli==0.1.8"
 ```
 
 Такой порядок не даёт удалению старого SDK убрать консольную команду нового CLI.
@@ -322,7 +323,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
-      - run: python -m pip install lingva-sdk lingva-cli
+      - run: python -m pip install lingva-sdk lingva-cli==0.1.8
       - run: lingva pull
         env:
           LINGVA_API_KEY: ${{ secrets.LINGVA_API_KEY }}

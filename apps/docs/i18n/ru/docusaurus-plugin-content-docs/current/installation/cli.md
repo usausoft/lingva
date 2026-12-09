@@ -6,9 +6,16 @@ sidebar_position: 10
 
 Движок `lingva` на Rust выполняет все клиентские команды. `@lingva/cli` (npm) и `lingva-cli` (Python) устанавливают и запускают один и тот же движок. `lingva-sdk` — библиотека для приложений Python, а не установщик CLI.
 
-Справочник описывает CLI `0.1.5`, более новые команды и Python SDK `0.1.5`, содержащий только библиотеку для приложений. Для списка файлов переводов и Markdown-документов используйте сборку CLI с командой `lingva document`. Проверьте `lingva --version` и `lingva <command> --help`.
+Справочник описывает CLI `0.1.8` и Python SDK `0.1.5` для приложений. CLI
+`0.1.8` поддерживает объявления файлов переводов и команду `lingva document`
+для Markdown. Проверьте `lingva --version` и `lingva <command> --help`.
 
 ## Установка и конфигурация {#installation-and-configuration}
+
+Установите CLI **0.1.8** из реестра пакетов или скачайте готовый архив.
+[npm](https://www.npmjs.com/package/@lingva/cli/v/0.1.8) · [PyPI](https://pypi.org/project/lingva-cli/0.1.8/) ·
+[Загрузки на GitHub](https://github.com/usausoft/lingva/releases/tag/cli/v0.1.8) ·
+[SHA256SUMS](https://github.com/usausoft/lingva/releases/download/cli/v0.1.8/SHA256SUMS)
 
 ### Homebrew (macOS и Linux) {#homebrew-macos-and-linux}
 
@@ -18,7 +25,10 @@ lingva --version
 lingva --help
 ```
 
-[Публичный tap](https://github.com/usausoft/homebrew-tap) устанавливает тот же движок Rust, включая бинарный файл для Apple Silicon. Для команд ниже нужна версия **0.1.5** или новее; после обновления проверьте её через `lingva --version`. Обновление: `brew update && brew upgrade lingva`; удаление: `brew uninstall lingva`.
+[Публичный tap](https://github.com/usausoft/homebrew-tap) устанавливает тот же движок
+Rust, включая бинарный файл для Apple Silicon. Для обновления выполните
+`brew update && brew upgrade lingva`, затем проверьте версию через
+`lingva --version`. Для удаления используйте `brew uninstall lingva`.
 
 Homebrew устанавливает самостоятельный клиентский CLI на Rust. Библиотеки для фреймворков и механизм npm для исполняемых конфигураций JS/TS в него не входят. Используйте переносимые конфигурации YAML/JSON. Ежедневное обновление tap отслеживает новые стабильные версии npm CLI только после появления публичных архивов и контрольных сумм; оно никогда не понижает исходную версию. Начальные архивы 0.1.3 доступны публично в tap без изменений относительно исходного релиза GitHub. Для установки не нужны учётные данные частного GitHub.
 
@@ -27,13 +37,13 @@ Homebrew устанавливает самостоятельный клиент�
 Выберите один способ установки:
 
 ```bash
-pnpm add -D --allow-build=@lingva/cli @lingva/cli@0.1.5
+pnpm add -D --allow-build=@lingva/cli @lingva/cli@0.1.8
 pnpm exec lingva --version
 
-python -m pip install lingva-cli
+python -m pip install lingva-cli==0.1.8
 lingva --version
 
-# Compiles the same executable; requires Rust.
+# Builds the crates.io release with the Rust toolchain.
 cargo install lingva
 ```
 
