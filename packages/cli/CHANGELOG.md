@@ -1,3 +1,7 @@
+# 0.1.10
+
+- Refresh the Rust CLI lockfile to replace yanked `pin-project-lite` and Serde versions.
+
 # 0.1.9
 
 - Correct the npm README to explain that the native engine version matches the installed CLI package version.
