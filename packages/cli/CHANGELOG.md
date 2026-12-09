@@ -1,4 +1,4 @@
-# 0.1.7
+# 0.1.8
 
 - Configure JSON, YAML, TOML, XML string resources, and CSV dictionaries through `translationFiles`. JSON remains the default.
 - Load an entire Markdown document by key and use `lingva document get`, `extract`, and `apply` to work with its translations.
