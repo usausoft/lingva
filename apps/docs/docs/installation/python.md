@@ -57,7 +57,7 @@ exercising a locally built engine. Checksum verification provides integrity
 relative to the downloaded checksum file; the distribution source remains a
 trust boundary.
 
-See the [complete CLI reference](./cli.md) for all 23 customer commands,
+See the [complete CLI reference](./cli.md) for all customer commands,
 supported options, artifact generation, source extraction, and edge cases.
 
 ## Create the portable project config {#create-the-portable-project-config}

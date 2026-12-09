@@ -175,6 +175,7 @@ fn help_exposes_the_portable_customer_surface() {
             "export",
             "import",
             "extract",
+            "document",
         ]
         .into_iter()
         .collect()
@@ -222,6 +223,500 @@ fn successful_json(root: &std::path::Path, args: &[&str]) -> Value {
         String::from_utf8_lossy(&output.stdout)
     );
     serde_json::from_slice(&output.stdout).unwrap()
+}
+
+#[test]
+fn configured_dictionary_formats_share_bundles_and_keep_their_file_owners() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    fs::write(
+        dir.join("lingva.config.yaml"),
+        r#"projectId: mixed
+locales: [en, ru]
+translationFiles:
+  - path: locales/{locale}.json
+  - path: locales/{locale}/checkout.yaml
+    format: yaml
+    keyPrefix: checkout
+  - path: locales/{locale}/account.toml
+    format: toml
+    keyPrefix: account
+  - path: locales/{locale}/strings.xml
+    format: xml
+  - path: locales/{locale}/copy.csv
+    format: csv
+"#,
+    )
+    .unwrap();
+    for locale in ["en", "ru"] {
+        fs::create_dir_all(dir.join("locales").join(locale)).unwrap();
+    }
+    let files = [
+        ("en.json", r#"{"title":"Site"}"#),
+        ("en/checkout.yaml", "pay: Pay\nextra: Extra\n"),
+        ("ru/checkout.yaml", "pay: Оплатить\n"),
+        ("en/account.toml", "name = 'Name'\n"),
+        (
+            "en/strings.xml",
+            "<resources><string name=\"save\">Save &amp; close</string></resources>",
+        ),
+        ("en/copy.csv", "key,value\nwelcome,\"Hello, world\"\n"),
+    ];
+    for (name, value) in files {
+        fs::write(dir.join("locales").join(name), value).unwrap();
+    }
+    let bundle = successful_json(dir, &["bundle", "--locale", "ru", "--format", "json"]);
+    assert_eq!(bundle["messages"]["title"], "Site");
+    assert_eq!(bundle["messages"]["checkout.pay"], "Оплатить");
+    assert_eq!(bundle["messages"]["account.name"], "Name");
+    assert_eq!(bundle["messages"]["save"], "Save & close");
+    assert_eq!(bundle["messages"]["welcome"], "Hello, world");
+    successful_json(dir, &["sync", "--format", "json"]);
+    assert_eq!(
+        serde_yaml::from_str::<Value>(
+            &fs::read_to_string(dir.join("locales/ru/checkout.yaml")).unwrap()
+        )
+        .unwrap(),
+        serde_json::json!({"pay": "Оплатить", "extra": ""})
+    );
+    fs::write(
+        dir.join("patch.json"),
+        r#"{"checkout":{"extra":"Дополнительно"},"account":{"name":"Имя"},"save":"Сохранить & закрыть","welcome":"Привет, мир"}"#,
+    ).unwrap();
+    successful_json(
+        dir,
+        &[
+            "apply",
+            "--locale",
+            "ru",
+            "--input",
+            "patch.json",
+            "--format",
+            "json",
+        ],
+    );
+    let bundle = successful_json(dir, &["bundle", "--locale", "ru", "--format", "json"]);
+    assert_eq!(bundle["messages"]["checkout.extra"], "Дополнительно");
+    assert_eq!(bundle["messages"]["checkout.pay"], "Оплатить");
+    assert_eq!(bundle["messages"]["account.name"], "Имя");
+    assert_eq!(bundle["messages"]["save"], "Сохранить & закрыть");
+    assert_eq!(bundle["messages"]["welcome"], "Привет, мир");
+    assert!(
+        fs::read_to_string(dir.join("locales/ru/strings.xml"))
+            .unwrap()
+            .contains("&amp;")
+    );
+    assert!(
+        !fs::read_to_string(dir.join("locales/ru.json"))
+            .unwrap()
+            .contains("checkout")
+    );
+}
+
+#[test]
+fn one_document_key_resolves_a_complete_markdown_file_with_locale_fallback() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    fs::write(
+        dir.join("lingva.config.yaml"),
+        r#"projectId: docs
+locales: [en, ru, fr]
+translationFiles:
+  - key: docs.guide
+    format: markdown
+    sourcePath: guide.md
+    path: localized/{locale}/guide.md
+"#,
+    )
+    .unwrap();
+    let english = format!(
+        "# Guide {{#guide}}\n\n```ts\nconst value = '{{name}}';\n```\n\n{}\n",
+        "Long text. ".repeat(2_000)
+    );
+    let russian = "# Руководство {#guide}\n\nПеревод.\n";
+    fs::write(dir.join("guide.md"), &english).unwrap();
+    fs::create_dir_all(dir.join("localized/ru")).unwrap();
+    fs::write(dir.join("localized/ru/guide.md"), russian).unwrap();
+    let translated = successful_json(
+        dir,
+        &[
+            "document",
+            "get",
+            "docs.guide",
+            "--locale",
+            "ru",
+            "--format",
+            "json",
+        ],
+    );
+    assert_eq!(translated["content"], russian);
+    assert_eq!(translated["sourceLocale"], "ru");
+    let fallback = successful_json(
+        dir,
+        &[
+            "document",
+            "get",
+            "docs.guide",
+            "--locale",
+            "fr",
+            "--format",
+            "json",
+        ],
+    );
+    assert_eq!(fallback["content"], english);
+    assert_eq!(fallback["sourceLocale"], "en");
+    assert_eq!(fallback["fallback"], true);
+    let bundle = successful_json(dir, &["bundle", "--locale", "ru", "--format", "json"]);
+    assert_eq!(bundle["messages"], serde_json::json!({}));
+}
+
+#[test]
+fn markdown_edits_preserve_unedited_blocks_and_publish_separate_files() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    fs::write(
+        dir.join("lingva.config.yaml"),
+        r#"projectId: docs
+locales: [en, ru, fr]
+defaultLocale: en
+fallbackLocale: ru
+translationFiles:
+  - key: docs.guide
+    format: markdown
+    sourcePath: guide.md
+    path: localized/{locale}/guide.md
+"#,
+    )
+    .unwrap();
+    let before = "---\ntitle: Guide\nslug: install\n---\n\n# Guide {#guide}\n\nRead [the API](/api).\n\n```ts\nconst value = '{name}';\n```\n\n";
+    let english = format!(
+        "{before}{}\n",
+        "Keep this paragraph. ".repeat(1_100).trim_end()
+    );
+    fs::write(dir.join("guide.md"), &english).unwrap();
+    let mut edits = successful_json(dir, &["document", "extract", "docs.guide"]);
+    for segment in edits["segments"].as_array_mut().unwrap() {
+        let text = segment["text"].as_str().unwrap();
+        segment["text"] = serde_json::json!(match text {
+            "Guide" => "Руководство",
+            "Read" => "Читайте",
+            "the API" => "документацию",
+            other => other,
+        });
+    }
+    let input = dir.join("edits.json");
+    fs::write(&input, serde_json::to_vec(&edits).unwrap()).unwrap();
+    let apply = [
+        "document",
+        "apply",
+        "docs.guide",
+        "--locale",
+        "ru",
+        "--input",
+        "edits.json",
+    ];
+    successful_json(dir, &apply);
+    let localized = dir.join("localized/ru/guide.md");
+    let first = fs::read_to_string(&localized).unwrap();
+    assert!(first.contains("title: Руководство\nslug: install"));
+    assert!(first.contains("# Руководство {#guide}"));
+    assert!(first.contains("[документацию](/api)"));
+    assert!(first.contains("```ts\nconst value = '{name}';\n```"));
+    assert!(first.len() > 20_000);
+    assert_eq!(successful_json(dir, &apply)["changed"], false);
+    let english_after = english.replace("Read [the API]", "Read [the new API]");
+    fs::write(dir.join("guide.md"), &english_after).unwrap();
+    let stale = lingva(dir).args(apply).output().unwrap();
+    assert!(!stale.status.success());
+    assert!(String::from_utf8_lossy(&stale.stderr).contains("Stale source hash"));
+    assert_eq!(fs::read_to_string(&localized).unwrap(), first);
+    let latest = successful_json(dir, &["document", "extract", "docs.guide"]);
+    let mut segment = latest["segments"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|segment| segment["text"] == "the new API")
+        .unwrap()
+        .clone();
+    segment["text"] = serde_json::json!("новую документацию");
+    fs::write(
+        &input,
+        serde_json::to_vec(&serde_json::json!({"key":"docs.guide","segments":[segment]})).unwrap(),
+    )
+    .unwrap();
+    successful_json(dir, &apply);
+    let translated = first.replace("[документацию]", "[новую документацию]");
+    assert_eq!(fs::read_to_string(&localized).unwrap(), translated);
+    let source = successful_json(
+        dir,
+        &[
+            "document",
+            "get",
+            "docs.guide",
+            "--locale",
+            "en",
+            "--format",
+            "json",
+        ],
+    );
+    assert_eq!(source["content"], english_after);
+    let output = successful_json(
+        dir,
+        &[
+            "publish",
+            "--local-only",
+            "--output-dir",
+            "artifacts",
+            "--format",
+            "json",
+        ],
+    );
+    let published = output["manifest"]["documents"].as_array().unwrap();
+    assert_eq!(published.len(), 3);
+    assert_eq!(published[2]["sourceLocale"], "ru");
+    assert_eq!(
+        fs::read_to_string(dir.join("artifacts/documents/fr/docs.guide.md")).unwrap(),
+        translated
+    );
+    assert_eq!(output["bundles"]["ru"]["messages"], serde_json::json!({}));
+}
+
+#[test]
+fn declared_files_reject_ambiguous_edits_and_path_aliases_before_mutation() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    let config = dir.join("lingva.config.yaml");
+    fs::write(
+        &config,
+        r#"projectId: owned
+locales: [en, ru]
+translationFiles:
+  - path: locales/{locale}.json
+  - path: locales/{locale}.yaml
+    format: yaml
+"#,
+    )
+    .unwrap();
+    fs::create_dir(dir.join("locales")).unwrap();
+    fs::write(dir.join("locales/en.json"), r#"{"title":"Site"}"#).unwrap();
+    fs::write(dir.join("locales/en.yaml"), "label: Label\n").unwrap();
+    fs::write(
+        dir.join("patch.json"),
+        r#"{"title":"New","unowned":"Unknown"}"#,
+    )
+    .unwrap();
+    let before = fs::read(dir.join("locales/en.json")).unwrap();
+    let result = lingva(dir)
+        .args(["apply", "--locale", "en", "--input", "patch.json"])
+        .output()
+        .unwrap();
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("Ambiguous owner"));
+    assert_eq!(fs::read(dir.join("locales/en.json")).unwrap(), before);
+    assert!(!dir.join("locales/ru.json").exists());
+    fs::write(
+        &config,
+        r#"projectId: owned
+locales: [en, ru]
+translationFiles:
+  - path: locales/{locale}.json
+  - path: locales/../locales/{locale}.json
+"#,
+    )
+    .unwrap();
+    let result = lingva(dir).arg("sync").output().unwrap();
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("Overlapping translation file paths"));
+    assert_eq!(fs::read(dir.join("locales/en.json")).unwrap(), before);
+}
+
+#[test]
+fn declared_file_edits_reject_a_leaf_parent_conflict_across_locales() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    fs::write(
+        dir.join("lingva.config.yaml"),
+        "projectId: leaves\nlocales: [en, ru]\ntranslationFiles:\n  - path: locales/{locale}.json\n",
+    ).unwrap();
+    fs::create_dir(dir.join("locales")).unwrap();
+    fs::write(dir.join("locales/en.json"), r#"{"title":"Site"}"#).unwrap();
+    fs::write(dir.join("patch.json"), r#"{"title":{"short":"Сайт"}}"#).unwrap();
+    let result = lingva(dir)
+        .args(["apply", "--locale", "ru", "--input", "patch.json"])
+        .output()
+        .unwrap();
+    assert!(!result.status.success());
+    let error = String::from_utf8_lossy(&result.stderr);
+    assert!(
+        error.contains("title") && error.contains("title.short"),
+        "{error}"
+    );
+    assert!(!dir.join("locales/ru.json").exists());
+}
+
+#[test]
+fn declared_translations_cannot_replace_the_transaction_journal_or_lock() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    fs::write(dir.join("en.json"), r#"{"title":"Site"}"#).unwrap();
+    for path in [
+        ".lingva/translation-transaction.json",
+        ".lingva/translation-transaction.lock",
+    ] {
+        fs::write(
+            dir.join("lingva.config.yaml"),
+            format!("projectId: recovery\nlocales: [en, fr]\ntranslationFiles:\n  - sourcePath: en.json\n    path: {path}\n"),
+        ).unwrap();
+        let output = lingva(dir).arg("sync").output().unwrap();
+        assert!(!output.status.success());
+        assert!(String::from_utf8_lossy(&output.stderr).contains(path));
+        assert!(!dir.join(path).exists());
+    }
+}
+
+#[test]
+fn declared_translations_reject_case_aliases_for_missing_target_files() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    fs::write(dir.join("primary.json"), r#"{"one":"One"}"#).unwrap();
+    fs::write(dir.join("secondary.json"), r#"{"two":"Two"}"#).unwrap();
+    fs::write(
+        dir.join("lingva.config.yaml"),
+        r#"projectId: site
+locales: [en, fr]
+translationFiles:
+  - sourcePath: primary.json
+    path: messages.json
+  - sourcePath: secondary.json
+    path: MESSAGES.json
+"#,
+    )
+    .unwrap();
+    let output = lingva(dir).arg("sync").output().unwrap();
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("Overlapping translation file paths"));
+    assert!(!dir.join("messages.json").exists());
+    assert!(!dir.join("MESSAGES.json").exists());
+}
+
+#[test]
+fn local_publish_cannot_turn_a_fallback_artifact_into_an_authored_translation() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    fs::write(dir.join("guide.md"), "# Guide\n").unwrap();
+    fs::write(
+        dir.join("lingva.config.yaml"),
+        r#"projectId: site
+locales: [en, fr]
+translationFiles:
+  - key: docs.guide
+    format: markdown
+    sourcePath: guide.md
+    path: public/documents/{locale}/docs.guide.md
+"#,
+    )
+    .unwrap();
+    let output = lingva(dir)
+        .args(["publish", "--local-only", "--output-dir", "public"])
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("docs.guide.md"));
+    assert!(!dir.join("public/documents/fr/docs.guide.md").exists());
+    assert!(!dir.join("public/manifest.json").exists());
+}
+
+#[test]
+fn pull_merges_hosted_messages_back_into_declared_dictionary_formats() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    let (api, requests) = serve_once(
+        200,
+        &[
+            ("content-type", "application/json"),
+            ("x-lingva-revision", "mixed-1"),
+        ],
+        r#"{"messages":{"checkout.pay":"Оплатить","title":"Site"},"sources":{"checkout.pay":"ru","title":"en"}}"#,
+    );
+    fs::write(
+        dir.join("lingva.config.yaml"),
+        format!("projectId: mixed\nlocales: [en, ru]\napiUrl: {api}\ntranslationFiles:\n  - path: locales/{{locale}}.json\n  - path: locales/{{locale}}.yaml\n    format: yaml\n    keyPrefix: checkout\n"),
+    ).unwrap();
+    fs::create_dir(dir.join("locales")).unwrap();
+    fs::write(dir.join("locales/en.yaml"), "pay: Pay\n").unwrap();
+    fs::write(dir.join("locales/en.json"), r#"{"title":"Site"}"#).unwrap();
+    let local_json = r#"{"title":"Сайт"}"#;
+    fs::write(dir.join("locales/ru.json"), local_json).unwrap();
+    let result = successful_json(
+        dir,
+        &[
+            "pull",
+            "--locale",
+            "ru",
+            "--auth-token",
+            "mock-token",
+            "--format",
+            "json",
+        ],
+    );
+    assert_eq!(requests.recv().unwrap().method, "GET");
+    assert_eq!(result["files"].as_array().unwrap().len(), 1);
+    assert!(result["files"][0].as_str().unwrap().ends_with("ru.yaml"));
+    assert_eq!(
+        fs::read_to_string(dir.join("locales/ru.json")).unwrap(),
+        local_json
+    );
+    assert_eq!(
+        serde_yaml::from_str::<Value>(&fs::read_to_string(dir.join("locales/ru.yaml")).unwrap())
+            .unwrap(),
+        serde_json::json!({"pay":"Оплатить"}),
+    );
+    assert!(
+        fs::read_to_string(dir.join(".lingva/remote-state.json"))
+            .unwrap()
+            .contains("mixed-1")
+    );
+}
+
+#[test]
+fn declared_file_pull_preserves_revision_state_written_during_download() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    let server = Server::http("127.0.0.1:0").unwrap();
+    let api = format!("http://{}", server.server_addr());
+    fs::create_dir(dir.join(".lingva")).unwrap();
+    let path = dir.join(".lingva/remote-state.json");
+    let concurrent = r#"{"schemaVersion":1,"projectId":"mixed","environment":"dev","locales":{"en":{"revision":"concurrent","base":{}}}}"#;
+    let saved = path.clone();
+    let publisher = thread::spawn(move || {
+        let Some(request) = server
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .unwrap()
+        else {
+            return;
+        };
+        fs::write(saved, concurrent).unwrap();
+        request
+            .respond(
+                Response::from_string(r#"{"messages":{},"sources":{}}"#)
+                    .with_header(Header::from_bytes("content-type", "application/json").unwrap())
+                    .with_header(Header::from_bytes("x-lingva-revision", "pull-1").unwrap()),
+            )
+            .unwrap();
+    });
+    fs::write(
+        dir.join("lingva.config.yaml"),
+        format!("projectId: mixed\nlocales: [en, ru]\napiUrl: {api}\ntranslationFiles:\n  - path: locales/{{locale}}.yaml\n    format: yaml\n"),
+    ).unwrap();
+    let result = lingva(dir)
+        .args(["pull", "--locale", "ru", "--auth-token", "mock-token"])
+        .output()
+        .unwrap();
+    publisher.join().unwrap();
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("changed while planning"));
+    assert_eq!(fs::read_to_string(path).unwrap(), concurrent);
+    assert!(!dir.join("locales/ru.yaml").exists());
 }
 
 #[test]

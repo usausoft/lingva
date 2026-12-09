@@ -1,0 +1,16 @@
+projectId: file-translations
+locales: [en, ru]
+defaultLocale: en
+fallbackLocale: en
+translationFiles:
+  - path: locales/{locale}.json
+  - path: locales/{locale}/checkout.yaml
+    format: yaml
+    keyPrefix: checkout
+  - key: docs.getting-started
+    format: markdown
+    sourcePath: docs/getting-started.md
+    path: localized/{locale}/docs/getting-started.md
+  - key: blog.launch
+    format: markdown
+    path: blog/{locale}/launch.md

@@ -10,12 +10,16 @@ mod auth;
 mod config;
 mod credentials;
 mod customer;
+mod documents;
 mod extraction;
 mod local;
+mod markdown;
 mod organization_sso;
 mod project;
+mod resource_files;
 mod state;
 mod transaction;
+mod translation_format;
 
 use std::{
     env, fs,
@@ -638,7 +642,7 @@ fn run_init(mut args: InitArgs) -> Result<u8> {
         locales: locales.clone(),
         default_locale: Some(default_locale),
         fallback_locale: Some(fallback_locale),
-        translation_files: args.translation_files.clone(),
+        translation_files: args.translation_files.clone().into(),
         api_key_env: args.api_key_env,
         api_url,
         api_key: None,
@@ -789,8 +793,12 @@ fn create_sdk_files(
     // YAML is the portable owner. The generated typed runtime is an adapter,
     // not a second equivalent root configuration competing for CLI discovery.
     let mut runtime = config.clone();
-    if !Path::new(&runtime.translation_files).is_absolute() {
-        runtime.translation_files = format!("../../{}", runtime.translation_files);
+    if let Some(path) = runtime
+        .translation_files
+        .legacy()
+        .filter(|path| !Path::new(path).is_absolute())
+    {
+        runtime.translation_files = format!("../../{path}").into();
     }
     files.push((
         root.join(".lingva/generated/runtime.ts"),
@@ -837,6 +845,10 @@ fn relative_import(from: &Path, target: &Path) -> String {
 }
 
 fn render_generated_project(config: &ConfigDocument) -> String {
+    let template = config
+        .translation_files
+        .legacy()
+        .expect("scaffold JSON template");
     let imports = config
         .locales
         .iter()
@@ -845,13 +857,10 @@ fn render_generated_project(config: &ConfigDocument) -> String {
             format!(
                 "import {}_{index} from {};",
                 locale_identifier(locale),
-                serde_json::to_string(&if Path::new(&config.translation_files).is_absolute() {
-                    config.translation_files.replace("{locale}", locale)
+                serde_json::to_string(&if Path::new(template).is_absolute() {
+                    template.replace("{locale}", locale)
                 } else {
-                    format!(
-                        "../../{}",
-                        config.translation_files.replace("{locale}", locale)
-                    )
+                    format!("../../{}", template.replace("{locale}", locale))
                 })
                 .unwrap()
             )
@@ -1071,6 +1080,20 @@ fn run_sync(config_file: &Path, write: bool, check: bool, format: OutputFormat) 
     )];
     lines.extend(result.files.iter().map(|file| format!("- {}: {} ({} missing keys, {} missing variants, {} extra variants, {} variant metadata mismatches)",
         file.locale, file.file_path, file.drift.missing_keys, file.drift.missing_variants, file.drift.extra_variants, file.drift.variant_metadata_mismatches)));
+    lines.extend(
+        result
+            .documents
+            .iter()
+            .filter(|file| !file.available)
+            .map(|file| {
+                format!(
+                    "- {}: missing document {} at {}",
+                    file.locale,
+                    file.key,
+                    file.path.display()
+                )
+            }),
+    );
     if check {
         lines.push(format!(
             "- check: {}",
@@ -1111,28 +1134,40 @@ fn run_pull(args: PullArgs) -> Result<u8> {
     {
         bail!("Pull --output must contain {{locale}} when downloading multiple locales.");
     }
-    let mut state = RemoteState::load(&config);
+    let catalog = if args.output.is_none() {
+        config.catalog()?
+    } else {
+        None
+    };
+    let state_path = state::path(&config);
+    let expected_state = if catalog.is_some() {
+        transaction::snapshot(&state_path)?
+    } else {
+        None
+    };
+    let mut state = if catalog.is_some() {
+        RemoteState::from_bytes(&config, expected_state.as_deref())
+    } else {
+        RemoteState::load(&config)
+    };
+    let local_resources = catalog.as_ref().map(resource_files::Catalog::resources);
     // Finish every download and merge before the first write. A conflict in
     // one locale therefore cannot leave the repository partially updated.
     let mut writes = Vec::new();
     for locale in &locales {
         let (bundle, revision) = api.pull_bundle(&config, locale, token.as_deref())?;
         let remote = bundle_dictionary(&bundle, locale)?;
-        let template = args.output.as_deref().unwrap_or(&config.translation_files);
-        let candidate = PathBuf::from(template.replace("{locale}", locale));
-        let path = if candidate.is_absolute() {
-            candidate
-        } else {
-            config
-                .path
-                .parent()
-                .unwrap_or(Path::new("."))
-                .join(candidate)
-        };
-        let local = if args.output.is_none() {
+        let path = args
+            .output
+            .as_deref()
+            .or_else(|| config.translation_files.legacy())
+            .map(|template| config.resolve_locale_path(template, locale));
+        let local = if let Some(resources) = &local_resources {
+            resources[locale].clone()
+        } else if args.output.is_none() {
             config.read_translation(locale)?
         } else {
-            read_dictionary(&path)?
+            read_dictionary(path.as_deref().expect("explicit pull output"))?
         };
         let base = state
             .locales
@@ -1143,18 +1178,36 @@ fn run_pull(args: PullArgs) -> Result<u8> {
         let merged = merge_remote(locale, &base, &local, &remote)?;
         writes.push((locale.clone(), path, merged, revision, remote));
     }
-    let mut files = if args.output.is_none() {
-        config.translation_writes(
-            &writes
-                .iter()
-                .map(|(locale, _, merged, _, _)| (locale.clone(), merged.clone()))
-                .collect(),
-        )?
+    let updates = writes
+        .iter()
+        .map(|(locale, _, merged, _, _)| (locale.clone(), merged.clone()))
+        .collect();
+    let mut files = if let Some(catalog) = &catalog {
+        catalog.plan(&updates)?
+    } else if args.output.is_none() {
+        config.translation_writes(&updates)?
     } else {
         writes
             .iter()
-            .map(|(_, path, merged, _, _)| Ok((path.clone(), local::dictionary_bytes(merged)?)))
+            .map(|(_, path, merged, _, _)| {
+                Ok((
+                    path.clone().expect("explicit pull output"),
+                    local::dictionary_bytes(merged)?,
+                ))
+            })
             .collect::<Result<Vec<_>>>()?
+    };
+    let report_files = if catalog.is_some() {
+        files
+            .iter()
+            .map(|(path, _)| path.display().to_string())
+            .collect::<Vec<_>>()
+    } else {
+        writes
+            .iter()
+            .filter_map(|(_, path, _, _, _)| path.as_ref())
+            .map(|path| path.display().to_string())
+            .collect::<Vec<_>>()
     };
     for (locale, _, _, revision, remote) in &writes {
         state.set_locale(locale, revision, remote);
@@ -1162,11 +1215,14 @@ fn run_pull(args: PullArgs) -> Result<u8> {
     let state_write = state.write_plan(&config)?;
     let private = state_write.0.clone();
     files.push(state_write);
-    transaction::write_private(&config.path, files, &[private])?;
-    let files = writes
-        .iter()
-        .map(|(_, path, _, _, _)| path.display().to_string())
-        .collect::<Vec<_>>();
+    if let Some(catalog) = &catalog {
+        let mut expected = catalog.expectations();
+        expected.push((state_path, expected_state));
+        transaction::write_checked(&config.path, files, &expected, &[private])?;
+    } else {
+        transaction::write_private(&config.path, files, &[private])?;
+    }
+    let files = report_files;
     let text = [
         (!args.no_summary).then(|| {
             format!(

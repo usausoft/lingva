@@ -103,6 +103,7 @@ export const LINGVA_VALIDATION_FAIL_MODES = {
 } as const;
 
 export const LINGVA_VALIDATION_ISSUE_CODES = {
+  missingLocaleDocument: 'missing_locale_document',
   extraLocaleVariant: 'extra_locale_variant',
   invalidTranslationKey: 'invalid_translation_key',
   invalidTranslationContract: 'invalid_translation_contract',
@@ -122,6 +123,16 @@ export const LINGVA_VALIDATION_ISSUE_CODES = {
 export const LINGVA_SERIALIZATION_FORMATS = {
   json: 'json',
   text: 'text',
+} as const;
+
+/** Authoring file formats accepted by the portable CLI configuration. */
+export const LINGVA_TRANSLATION_FILE_FORMATS = {
+  json: LINGVA_SERIALIZATION_FORMATS.json,
+  yaml: 'yaml',
+  toml: 'toml',
+  xml: 'xml',
+  csv: 'csv',
+  markdown: 'markdown',
 } as const;
 
 /** Version of the public locale-bundle JSON contract consumed by all SDKs. */
@@ -191,3 +202,5 @@ export type LingvaValidationIssueCode =
   (typeof LINGVA_VALIDATION_ISSUE_CODES)[keyof typeof LINGVA_VALIDATION_ISSUE_CODES];
 export type LingvaSerializationFormat =
   (typeof LINGVA_SERIALIZATION_FORMATS)[keyof typeof LINGVA_SERIALIZATION_FORMATS];
+export type LingvaTranslationFileFormat =
+  (typeof LINGVA_TRANSLATION_FILE_FORMATS)[keyof typeof LINGVA_TRANSLATION_FILE_FORMATS];

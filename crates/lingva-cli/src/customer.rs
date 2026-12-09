@@ -57,6 +57,11 @@ pub enum Command {
     Import(ImportArgs),
     /// Extract literal translation keys from application source.
     Extract(crate::extraction::ExtractArgs),
+    /// Resolve or translate a configured Markdown document.
+    Document {
+        #[command(subcommand)]
+        command: crate::documents::Command,
+    },
 }
 
 #[derive(Debug, Clone, Args)]
@@ -310,6 +315,7 @@ pub fn run(command: Command) -> Result<u8> {
     match command {
         Command::Validate(args) => validate(args, false),
         Command::Extract(args) => crate::extraction::run(args),
+        Command::Document { command } => crate::documents::run(command),
         Command::Metadata(args) => metadata(args),
         Command::Apply(args) => apply(args),
         Command::Approve(args) => approve(args),
@@ -510,9 +516,18 @@ pub fn validate(args: ValidationArgs, check: bool) -> Result<u8> {
         let policy = policy(&policy_config, "validate", args.policy.as_deref())?;
         let only = option_list(&args.only, policy.get("onlyCodes"));
         let ignore = option_list(&args.ignore, policy.get("ignoreCodes"));
+        let document_checks = crate::documents::check(&project.config)?;
+        let document_issues = document_checks.iter().filter(|file| !file.available).map(|file| json!({
+            "code": crate::documents::MISSING_LOCALE_DOCUMENT,
+            "severity": "info",
+            "key": file.key,
+            "locale": file.locale,
+            "message": format!("Markdown translation is missing at {} and uses fallback.", file.path.display()),
+        }));
         let mut issues = project
             .issues()
             .into_iter()
+            .chain(document_issues)
             .filter(|issue| {
                 let code = issue["code"].as_str().unwrap();
                 (only.is_empty() || only.iter().any(|value| value == code))
@@ -546,6 +561,9 @@ pub fn validate(args: ValidationArgs, check: bool) -> Result<u8> {
             .contains(&issue["code"].as_str().unwrap()),
         });
         let mut value = project::validation_result(issues.clone());
+        if !document_checks.is_empty() {
+            value["documents"] = serde_json::to_value(document_checks)?;
+        }
         if let Some(limit) = args.max_issues.or_else(|| {
             policy
                 .get("maxIssues")
@@ -677,7 +695,38 @@ fn apply(args: ApplyArgs) -> Result<u8> {
     let project = Project::load(&args.artifact.config_file)?;
     crate::validate_locales(&project.config, std::slice::from_ref(&args.locale))?;
     let patch = read_required_dictionary(&args.input)?;
-    local::flatten(&patch)?;
+    let flat_patch = local::flatten(&patch)?;
+    let synced = !args.no_sync && args.locale == project.config.default_locale;
+    if let Some(catalog) = project.config.catalog()? {
+        let mut next = catalog
+            .resources()
+            .remove(&args.locale)
+            .expect("configured locale");
+        next.extend(flat_patch);
+        let updates =
+            catalog.edit_updates(&project.config.default_locale, &args.locale, next, synced);
+        if synced {
+            crate::documents::check(&project.config)?;
+        }
+        let writes = catalog.plan(&updates)?;
+        let paths = writes
+            .iter()
+            .map(|(path, _)| path.clone())
+            .collect::<Vec<_>>();
+        crate::transaction::write_checked(
+            &project.config.path,
+            writes,
+            &catalog.expectations(),
+            &[],
+        )?;
+        let payload = json!({"configFile":project.config.path,"locale":args.locale,"inputFile":args.input,"files":paths,"synced":synced});
+        report(
+            &payload,
+            &args.artifact,
+            serde_json::to_string_pretty(&payload)?,
+        )?;
+        return Ok(0);
+    }
     let default = &project.resources[&project.config.default_locale];
     let next = if args.locale == project.config.default_locale {
         let mut next = default.clone();
@@ -688,7 +737,6 @@ fn apply(args: ApplyArgs) -> Result<u8> {
     };
     local::flatten(&next)?;
     let path = project.config.translation_path(&args.locale);
-    let synced = !args.no_sync && args.locale == project.config.default_locale;
     if synced {
         local::sync(&project.config, false)?;
     }
@@ -948,7 +996,15 @@ fn approve(args: ApproveArgs) -> Result<u8> {
     {
         bail!("Draft belongs to another project.");
     }
-    let mut dictionary = project.resources[locale].clone();
+    let catalog = project.config.catalog()?;
+    let mut dictionary = if let Some(catalog) = &catalog {
+        catalog
+            .resources()
+            .remove(locale)
+            .expect("configured locale")
+    } else {
+        project.resources[locale].clone()
+    };
     let flat = local::flatten(&dictionary)?;
     let next = if let Some(id) = draft.get("variantId").and_then(Value::as_str) {
         if id.trim().is_empty() {
@@ -974,19 +1030,46 @@ fn approve(args: ApproveArgs) -> Result<u8> {
         }
         json!(value)
     };
-    local::set_dotted(&mut dictionary, key, next)?;
-    local::flatten(&dictionary)?;
-    let path = project.config.translation_path(locale);
-    if !args.no_sync {
-        local::sync(&project.config, false)?;
-    }
-    if !args.dry_run {
-        project
-            .config
-            .write_translations(&BTreeMap::from([(locale.into(), dictionary)]))?;
+    let path = if let Some(catalog) = &catalog {
+        dictionary.insert(key.into(), next);
+        let path = catalog.destination(locale, key)?.to_owned();
         if !args.no_sync {
-            local::sync(&project.config, true)?;
+            crate::documents::check(&project.config)?;
         }
+        let updates = catalog.edit_updates(
+            &project.config.default_locale,
+            locale,
+            dictionary,
+            !args.no_sync,
+        );
+        let writes = catalog.plan(&updates)?;
+        if !args.dry_run {
+            crate::transaction::write_checked(
+                &project.config.path,
+                writes,
+                &catalog.expectations(),
+                &[],
+            )?;
+        }
+        path
+    } else {
+        local::set_dotted(&mut dictionary, key, next)?;
+        local::flatten(&dictionary)?;
+        let path = project.config.translation_path(locale);
+        if !args.no_sync {
+            local::sync(&project.config, false)?;
+        }
+        if !args.dry_run {
+            project
+                .config
+                .write_translations(&BTreeMap::from([(locale.into(), dictionary)]))?;
+            if !args.no_sync {
+                local::sync(&project.config, true)?;
+            }
+        }
+        path
+    };
+    if !args.dry_run {
         if !args.no_mark_approved {
             if let Some(id) = &args.draft_id {
                 let (url, token) = endpoint(&project.config, &args.endpoint, "authoring")?;
@@ -1041,7 +1124,11 @@ fn publish(mut args: PublishArgs) -> Result<u8> {
         .map(|locale| Ok((locale.clone(), project.bundle(locale, include_metadata)?)))
         .collect::<Result<BTreeMap<_, _>>>()?;
     let descriptors = locales.iter().map(|locale|json!({"locale":locale,"fileName":format!("{locale}.bundle.json"),"keyCount":bundles[locale]["keyCount"],"fallbackKeyCount":bundles[locale]["fallbackKeys"].as_array().unwrap().len()})).collect::<Vec<_>>();
-    let artifacts = json!({"manifest":{"projectId":project.config.project_id,"environment":args.endpoint.environment.as_deref().unwrap_or(&project.config.environment),"defaultLocale":project.config.default_locale,"fallbackLocale":project.config.fallback_locale,"generatedAt":chrono::Utc::now().to_rfc3339(),"locales":locales,"bundles":descriptors},"bundles":bundles});
+    let mut artifacts = json!({"manifest":{"projectId":project.config.project_id,"environment":args.endpoint.environment.as_deref().unwrap_or(&project.config.environment),"defaultLocale":project.config.default_locale,"fallbackLocale":project.config.fallback_locale,"generatedAt":chrono::Utc::now().to_rfc3339(),"locales":locales,"bundles":descriptors},"bundles":bundles});
+    let documents = crate::documents::artifacts(&project.config, &locales)?;
+    if !documents.descriptors.is_empty() {
+        artifacts["manifest"]["documents"] = serde_json::to_value(&documents.descriptors)?;
+    }
     let output_dir = args.output_dir.or_else(|| {
         defaults
             .get("outputDir")
@@ -1056,16 +1143,28 @@ fn publish(mut args: PublishArgs) -> Result<u8> {
             })
     });
     if let Some(directory) = output_dir.filter(|_| !args.dry_run) {
+        let directory = crate::config::absolute_path(&directory)?;
+        let mut files = documents
+            .files
+            .into_iter()
+            .map(|(path, bytes)| (directory.join(path), bytes))
+            .collect::<Vec<_>>();
         for (locale, bundle) in &bundles {
-            write_text(
-                &directory.join(format!("{locale}.bundle.json")),
-                &serde_json::to_string_pretty(bundle)?,
-            )?;
+            files.push((
+                directory.join(format!("{locale}.bundle.json")),
+                format!("{}\n", serde_json::to_string_pretty(bundle)?).into_bytes(),
+            ));
         }
-        write_text(
-            &directory.join("manifest.json"),
-            &serde_json::to_string_pretty(&artifacts["manifest"])?,
-        )?;
+        files.push((
+            directory.join("manifest.json"),
+            format!(
+                "{}\n",
+                serde_json::to_string_pretty(&artifacts["manifest"])?
+            )
+            .into_bytes(),
+        ));
+        crate::resource_files::validate_artifact_paths(&project.config, &files)?;
+        crate::transaction::write(&project.config.path, files)?;
     }
     let hosted = args.endpoint.api_url.is_some()
         || project.config.api_url.is_some()

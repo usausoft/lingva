@@ -2,6 +2,7 @@ import type { LingvaClient } from './runtime';
 import type {
   LingvaDeliveryCacheStrategy,
   LingvaSerializationFormat,
+  LingvaTranslationFileFormat,
   LingvaValidationIssueCode,
   LingvaValidationSeverity,
   LingvaWorkflowStatus,
@@ -11,6 +12,7 @@ import type {
   LINGVA_BUNDLE_SCHEMA_VERSION,
   LINGVA_DELIVERY_MODES,
   LINGVA_RUNTIME_MODES,
+  LINGVA_TRANSLATION_FILE_FORMATS,
   LINGVA_VALIDATION_FAIL_MODES,
 } from './constants';
 
@@ -289,6 +291,28 @@ export interface LingvaConfig<Resources extends LingvaResources = LingvaResource
   metadataFile?: string;
 }
 
+export interface LingvaDictionaryTranslationFile {
+  path: string;
+  /** Defaults to JSON. */
+  format?: Exclude<LingvaTranslationFileFormat, typeof LINGVA_TRANSLATION_FILE_FORMATS.markdown>;
+  keyPrefix?: string;
+  sourcePath?: string;
+  key?: never;
+}
+
+export interface LingvaDocumentTranslationFile {
+  path: string;
+  format: typeof LINGVA_TRANSLATION_FILE_FORMATS.markdown;
+  key: string;
+  sourcePath?: string;
+  keyPrefix?: never;
+}
+
+/** Portable CLI layout for authoring files. Runtime delivery is configured separately. */
+export type LingvaTranslationFiles =
+  | string
+  | readonly (LingvaDictionaryTranslationFile | LingvaDocumentTranslationFile)[];
+
 export interface LingvaRuntimeConfig<Resources extends LingvaResources = LingvaResources> extends Omit<
   LingvaConfig<Resources>,
   'resources' | 'loader'
@@ -298,7 +322,7 @@ export interface LingvaRuntimeConfig<Resources extends LingvaResources = LingvaR
   loader?: LingvaResourceLoader<Resources>;
   environment?: string;
   delivery?: LingvaDeliveryConfig;
-  translationFiles?: string;
+  translationFiles?: LingvaTranslationFiles;
   generatedProjectFile?: string;
 }
 
@@ -547,6 +571,16 @@ export interface LingvaPublishArtifactBundleDescriptor {
   fallbackKeyCount: number;
 }
 
+export interface LingvaPublishArtifactDocumentDescriptor {
+  key: string;
+  locale: LingvaLocale;
+  sourceLocale: LingvaLocale;
+  fallback: boolean;
+  fileName: string;
+  sha256: string;
+  sourceRevision: string;
+}
+
 export interface LingvaPublishArtifactsManifest {
   projectId?: string;
   environment?: string;
@@ -555,6 +589,7 @@ export interface LingvaPublishArtifactsManifest {
   generatedAt: string;
   locales: LingvaLocale[];
   bundles: LingvaPublishArtifactBundleDescriptor[];
+  documents?: LingvaPublishArtifactDocumentDescriptor[];
 }
 
 export interface LingvaPublishArtifacts<Bundle extends LingvaProjectBundle = LingvaProjectBundle> {

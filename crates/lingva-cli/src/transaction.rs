@@ -25,6 +25,11 @@ fn directory(config: &Path) -> PathBuf {
     config.parent().unwrap_or(Path::new(".")).join(".lingva")
 }
 
+pub fn reserved_paths(config: &Path) -> [PathBuf; 2] {
+    let directory = directory(config);
+    [directory.join(JOURNAL), directory.join(LOCK)]
+}
+
 fn lock(directory: &Path) -> Result<fs::File> {
     fs::create_dir_all(directory)?;
     let file = fs::OpenOptions::new()
@@ -88,10 +93,38 @@ pub fn write_private(
     write_with(config, updates, private, |_, _| Ok(()))
 }
 
+pub fn snapshot(path: &Path) -> Result<Option<Vec<u8>>> {
+    match fs::read(path) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error).with_context(|| format!("Cannot read {}.", path.display())),
+    }
+}
+
+/// Commit a plan only while its input files still match the original snapshot.
+pub fn write_checked(
+    config: &Path,
+    updates: Vec<(PathBuf, Vec<u8>)>,
+    expected: &[(PathBuf, Option<Vec<u8>>)],
+    private: &[PathBuf],
+) -> Result<()> {
+    write_with_checks(config, updates, private, expected, |_, _| Ok(()))
+}
+
 fn write_with(
     config: &Path,
     updates: Vec<(PathBuf, Vec<u8>)>,
     private: &[PathBuf],
+    before_write: impl Fn(usize, &Path) -> Result<()>,
+) -> Result<()> {
+    write_with_checks(config, updates, private, &[], before_write)
+}
+
+fn write_with_checks(
+    config: &Path,
+    updates: Vec<(PathBuf, Vec<u8>)>,
+    private: &[PathBuf],
+    expected: &[(PathBuf, Option<Vec<u8>>)],
     before_write: impl Fn(usize, &Path) -> Result<()>,
 ) -> Result<()> {
     if updates.is_empty() {
@@ -100,6 +133,14 @@ fn write_with(
     let directory = directory(config);
     let _lock = lock(&directory)?;
     restore(&directory)?;
+    for (path, original) in expected {
+        if snapshot(path)? != *original {
+            bail!(
+                "Translation file changed while planning the update: {}. Retry with the current files.",
+                path.display()
+            );
+        }
+    }
     let mut previous = Vec::new();
     for (path, _) in &updates {
         if previous.iter().any(|entry: &Previous| entry.path == *path) {

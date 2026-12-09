@@ -84,7 +84,7 @@ cargo install lingva
 The standalone installers remain the recommended route for customers because
 they install a checksummed prebuilt binary and require no language toolchain.
 
-The Rust CLI implements all 23 customer commands, including extraction,
+The Rust CLI implements all customer commands, including extraction,
 code generation, metadata, authoring, and studio. npm and PyPI are checksum-verifying launchers, not
 separate implementations. Framework scaffolding is native Rust behavior.
 These commands require CLI 0.1.5 or newer; verify with `lingva --version`.
@@ -205,6 +205,79 @@ Local translation files live in the default repository path:
 
 At runtime, both `common.welcome` and nested resources resolve through the same dot-path contract.
 
+## Translation file formats {#translation-file-formats}
+
+Use a list under `translationFiles` to mix dictionary formats or register
+Markdown documents. The string shorthand and the default
+`.lingva/translations/{locale}.json` both use JSON.
+
+```yaml
+projectId: site
+locales: [en, ru]
+defaultLocale: en
+translationFiles:
+  - path: locales/{locale}.json
+  - path: locales/{locale}/checkout.yaml
+    format: yaml
+    keyPrefix: checkout
+  - path: locales/{locale}/account.toml
+    format: toml
+    keyPrefix: account
+  - path: locales/{locale}/strings.xml
+    format: xml
+  - path: locales/{locale}/copy.csv
+    format: csv
+  - key: docs.getting-started
+    format: markdown
+    sourcePath: docs/getting-started.md
+    path: localized/{locale}/docs/getting-started.md
+  - key: blog.launch
+    format: markdown
+    path: blog/{locale}/launch.md
+```
+
+- `json`, `yaml`, and `toml` accept nested string keys and Lingva variant arrays.
+  For example, `name = "Account"` in the TOML file above becomes `account.name`.
+- `xml` accepts UTF-8 string resources such as
+  `<resources><string name="save">Save</string></resources>`.
+- `csv` accepts UTF-8 files with a `key,value` header and one string per key.
+  XML and CSV use dotted keys and string values.
+
+Paths resolve from the config directory. An optional `keyPrefix` prefixes each
+dictionary key. For a new key, the most specific matching prefix owns the edit.
+A single unprefixed dictionary can receive keys outside those prefixes. Lingva
+reports ambiguous ownership and conflicting paths before writing.
+
+`format: markdown` gives the whole article one `key`. The optional `sourcePath`
+selects the default locale’s file when its location differs from the translated
+files. A missing translation falls back to a complete article. `document get
+--format json` reports the requested locale and the locale that supplied it.
+
+```bash
+lingva document get docs.getting-started --locale ru
+lingva document extract docs.getting-started --output edits.json
+```
+
+Replace the relevant `text` values in `edits.json`, keeping each segment’s ID and
+source hash. For an existing translation with matching Markdown structure, the
+input can contain just the changed segments. Creating a localized file or
+refreshing it after a structural change requires the complete set. The edit
+protects fenced code, inline code, link destinations,
+explicit anchors, and route metadata. Plain prose, link labels, and ordinary
+single-line `title` and `description` strings can be translated.
+
+```bash
+lingva document apply docs.getting-started --locale ru --input edits.json
+lingva publish --local-only --output-dir artifacts
+```
+
+Local publishing writes standard JSON SDK bundles and individual Markdown
+files under `artifacts/documents/`. The manifest identifies each document by
+key and locale. Configure SDK file delivery to read the generated JSON bundles
+when a project uses multiple dictionary sources. Hosted push and pull use the
+dictionary bundle contract. Document editing and export run against the
+repository files.
+
 ## Translation key contract {#translation-key-contract}
 
 Every Lingva integration uses the same flattened translation-key rules:
@@ -293,7 +366,7 @@ That command:
 - preserves variant-array structure for keys that use tone/style variants
 - reports missing variants, extra variants, and variant metadata mismatches separately
 - preserves existing translations
-- changes locale JSON only; generated JavaScript project modules import those files
+- adds missing dictionary entries in their configured formats and reports missing documents
 
 To use the same logic in CI without writing files:
 

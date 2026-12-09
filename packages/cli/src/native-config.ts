@@ -5,6 +5,9 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 const EXECUTABLE_CONFIG = /\.(?:ts|js|mjs|cjs)$/u;
+const CONFIG_OPTION = '--config';
+const DOCUMENT_COMMAND = 'document';
+const DOCUMENT_SUBCOMMANDS = new Set(['get', 'extract', 'apply']);
 const CONFIG_COMMANDS = new Set([
   'sync',
   'check',
@@ -63,15 +66,15 @@ const VALUE_OPTIONS = new Set([
   '--max-issues',
   '--policy',
   '--glob',
-  '--config',
+  CONFIG_OPTION,
   '--project',
   '--extensions',
   '--exclude',
 ]);
 const INLINE_MUTATIONS = new Set(['sync', 'apply', 'approve', 'pull']);
 
-function positionalIndex(args: string[]): number {
-  for (let index = 1; index < args.length; index += 1) {
+function positionalIndex(args: string[], start = 1): number {
+  for (let index = start; index < args.length; index += 1) {
     const value = args[index]!;
     if (value === '--') {
       return index + 1 < args.length ? index + 1 : -1;
@@ -85,18 +88,21 @@ function positionalIndex(args: string[]): number {
   return -1;
 }
 
-function option(args: string[], flag: string): { value?: string; replace: (value: string) => void } {
-  const index = args.findIndex((value) => value === flag || value.startsWith(`${flag}=`));
+function option(args: string[], flag: string): { present: boolean; value?: string; replace: (value: string) => void } {
+  const separator = args.indexOf('--');
+  const end = separator < 0 ? args.length : separator;
+  const index = args.findIndex((value, position) => position < end && (value === flag || value.startsWith(`${flag}=`)));
   const equals = index >= 0 && args[index]!.startsWith(`${flag}=`);
   let selected: string | undefined;
   if (index >= 0) {
     selected = equals ? args[index]!.slice(flag.length + 1) : args[index + 1];
   }
   return {
+    present: index >= 0,
     value: selected,
     replace: (value) => {
       if (index < 0) {
-        args.push(flag, value);
+        args.splice(end, 0, flag, value);
       } else if (equals) {
         args[index] = `${flag}=${value}`;
       } else {
@@ -171,7 +177,16 @@ export async function prepareNativeArguments(
         }
       }
     }
-    for (const flag of args[0] === 'init' ? [] : ['--project', '--config']) {
+    if (command === DOCUMENT_COMMAND && DOCUMENT_SUBCOMMANDS.has(args[1] ?? '') && positionalIndex(args, 2) >= 0) {
+      const selected = option(args, CONFIG_OPTION);
+      if (!selected.present) {
+        const source = CONFIG_LOOKUP.find((candidate) => existsSync(candidate));
+        if (source) {
+          selected.replace(source);
+        }
+      }
+    }
+    for (const flag of command === 'init' ? [] : ['--project', CONFIG_OPTION]) {
       const selected = option(args, flag);
       const source = selected.value;
       if (source && EXECUTABLE_CONFIG.test(source)) {
