@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import process from 'node:process';
 import { parseChecksumFile } from '../packages/cli/checksums.mjs';
 
 const packageRoot = path.resolve(import.meta.dirname, '../packages/cli');
