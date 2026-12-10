@@ -63,17 +63,17 @@ The zero-argument commands intentionally prefer YAML. Choose YAML for the
 portable CLI workflow; choose TypeScript when the JavaScript runtime imports
 the config directly.
 
-Install CLI 0.1.9 before trying the file declaration and Markdown examples.
+Install CLI 0.1.10 before trying the file declaration and Markdown examples.
 
 ```bash
-curl --proto '=https' --tlsv1.2 -LsSf https://unpkg.com/@lingva/cli@0.1.9/lingva-installer.sh |
-  LINGVA_CLI_VERSION=0.1.9 sh
+curl --proto '=https' --tlsv1.2 -LsSf https://unpkg.com/@lingva/cli@0.1.10/lingva-installer.sh |
+  LINGVA_CLI_VERSION=0.1.10 sh
 ```
 
 The Python CLI installer is separate from the application runtime:
 
 ```bash
-python -m pip install lingva-cli==0.1.9
+python -m pip install lingva-cli==0.1.10
 ```
 
 Rust developers can compile the published crate directly:

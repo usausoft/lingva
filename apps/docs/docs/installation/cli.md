@@ -8,17 +8,17 @@ The Rust `lingva` engine owns all customer commands. `@lingva/cli` (npm) and
 `lingva-cli` (Python) install and launch the same engine. `lingva-sdk` is the
 Python application runtime, not the CLI installer.
 
-This reference covers CLI `0.1.9` and the Python runtime SDK `0.1.5`.
-CLI `0.1.9` supports translation file declarations and includes
+This reference covers CLI `0.1.10` and the Python runtime SDK `0.1.5`.
+CLI `0.1.10` supports translation file declarations and includes
 `lingva document` for Markdown. Check `lingva --version` and
 `lingva <command> --help`.
 
 ## Installation and configuration {#installation-and-configuration}
 
-Install CLI **0.1.9** from a package registry or download a native archive.
-[npm](https://www.npmjs.com/package/@lingva/cli/v/0.1.9) · [PyPI](https://pypi.org/project/lingva-cli/0.1.9/) ·
-[GitHub downloads](https://github.com/usausoft/lingva/releases/tag/cli/v0.1.9) ·
-[SHA256SUMS](https://github.com/usausoft/lingva/releases/download/cli/v0.1.9/SHA256SUMS)
+Install CLI **0.1.10** from a package registry or download a native archive.
+[npm](https://www.npmjs.com/package/@lingva/cli/v/0.1.10) · [PyPI](https://pypi.org/project/lingva-cli/0.1.10/) ·
+[GitHub downloads](https://github.com/usausoft/lingva/releases/tag/cli/v0.1.10) ·
+[SHA256SUMS](https://github.com/usausoft/lingva/releases/download/cli/v0.1.10/SHA256SUMS)
 
 ### Homebrew (macOS and Linux) {#homebrew-macos-and-linux}
 
@@ -42,17 +42,17 @@ original GitHub release. No private GitHub credentials are needed to install.
 
 ### npm, Python, or Rust {#npm-python-or-rust}
 
-Choose one installation route. Cargo builds CLI **0.1.9** with the versions in
-the published lockfile. [crates.io release](https://crates.io/crates/lingva/0.1.9)
+Choose one installation route. Cargo builds CLI **0.1.10** with the versions in
+the published lockfile. [crates.io release](https://crates.io/crates/lingva/0.1.10)
 
 ```bash
-pnpm add -D --allow-build=@lingva/cli @lingva/cli@0.1.9
+pnpm add -D --allow-build=@lingva/cli @lingva/cli@0.1.10
 pnpm exec lingva --version
 
-python -m pip install lingva-cli==0.1.9
+python -m pip install lingva-cli==0.1.10
 lingva --version
 
-cargo install lingva --version 0.1.9 --locked
+cargo install lingva --version 0.1.10 --locked
 lingva --version
 ```
 

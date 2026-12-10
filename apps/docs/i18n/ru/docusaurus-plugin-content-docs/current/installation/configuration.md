@@ -48,18 +48,18 @@ apiKeyEnv: LINGVA_API_KEY
 
 Не поддерживайте эквивалентные файлы YAML и TypeScript в одном каталоге. Команды без аргументов намеренно отдают приоритет YAML. Выбирайте YAML для переносимого процесса CLI; TypeScript — когда библиотека JavaScript импортирует конфигурацию напрямую.
 
-Установите CLI 0.1.9, чтобы попробовать примеры с объявлениями файлов переводов
+Установите CLI 0.1.10, чтобы попробовать примеры с объявлениями файлов переводов
 и документами Markdown.
 
 ```bash
-curl --proto '=https' --tlsv1.2 -LsSf https://unpkg.com/@lingva/cli@0.1.9/lingva-installer.sh |
-  LINGVA_CLI_VERSION=0.1.9 sh
+curl --proto '=https' --tlsv1.2 -LsSf https://unpkg.com/@lingva/cli@0.1.10/lingva-installer.sh |
+  LINGVA_CLI_VERSION=0.1.10 sh
 ```
 
 Установщик Python CLI отделён от библиотеки для приложений:
 
 ```bash
-python -m pip install lingva-cli==0.1.9
+python -m pip install lingva-cli==0.1.10
 ```
 
 Разработчики Rust могут напрямую скомпилировать опубликованный crate:

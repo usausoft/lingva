@@ -13,10 +13,10 @@ Start with **Remote**, Lingva's recommended delivery mode. Create an account and
 
 ## Get Started {#get-started}
 
-Lingva CLI **0.1.9** is available through the package registries and as native archives.
-[npm](https://www.npmjs.com/package/@lingva/cli/v/0.1.9) · [PyPI](https://pypi.org/project/lingva-cli/0.1.9/) ·
-[GitHub downloads](https://github.com/usausoft/lingva/releases/tag/cli/v0.1.9) ·
-[SHA256SUMS](https://github.com/usausoft/lingva/releases/download/cli/v0.1.9/SHA256SUMS)
+Lingva CLI **0.1.10** is available through the package registries and as native archives.
+[npm](https://www.npmjs.com/package/@lingva/cli/v/0.1.10) · [PyPI](https://pypi.org/project/lingva-cli/0.1.10/) ·
+[GitHub downloads](https://github.com/usausoft/lingva/releases/tag/cli/v0.1.10) ·
+[SHA256SUMS](https://github.com/usausoft/lingva/releases/download/cli/v0.1.10/SHA256SUMS)
 
 Install the standalone CLI using one of the methods below. It includes its own
 runtime.
@@ -32,34 +32,34 @@ brew install usausoft/tap/lingva
 
 ### Cargo {#cargo}
 
-With the Rust toolchain installed, use Cargo to compile Lingva CLI **0.1.9**
-from source with the published lockfile. [crates.io release](https://crates.io/crates/lingva/0.1.9)
+With the Rust toolchain installed, use Cargo to compile Lingva CLI **0.1.10**
+from source with the published lockfile. [crates.io release](https://crates.io/crates/lingva/0.1.10)
 
 ```bash
-cargo install lingva --version 0.1.9 --locked
+cargo install lingva --version 0.1.10 --locked
 ```
 
 ### Direct installers {#direct-installers}
 
-The direct installers below download the checksummed v0.1.9 engine from the
+The direct installers below download the checksummed v0.1.10 engine from the
 public npm binary channel.
 
 ```bash
-curl --proto '=https' --tlsv1.2 -LsSf https://unpkg.com/@lingva/cli@0.1.9/lingva-installer.sh |
-  LINGVA_CLI_VERSION=0.1.9 sh
+curl --proto '=https' --tlsv1.2 -LsSf https://unpkg.com/@lingva/cli@0.1.10/lingva-installer.sh |
+  LINGVA_CLI_VERSION=0.1.10 sh
 ```
 
 Windows PowerShell:
 
 ```powershell
-$env:LINGVA_CLI_VERSION = "0.1.9"
-irm https://unpkg.com/@lingva/cli@0.1.9/lingva-installer.ps1 | iex
+$env:LINGVA_CLI_VERSION = "0.1.10"
+irm https://unpkg.com/@lingva/cli@0.1.10/lingva-installer.ps1 | iex
 ```
 
 ### Verify the CLI {#verify-cli}
 
 After installation, check the installed version and the available document
-commands. For this release, the first command prints `lingva 0.1.9`.
+commands. For this release, the first command prints `lingva 0.1.10`.
 
 ```bash
 lingva --version
@@ -162,7 +162,7 @@ Select your SDK instead of `vanilla`. Local JavaScript setup generates `.lingva/
 | `@lingva/docusaurus` | Thin adapter over the JS runtime                                      | Docusaurus sites and docs portals                     |
 | `@lingva/electron`   | Thin adapter over the JS runtime                                      | Electron preload and renderer surfaces                |
 | `lingva-sdk`         | Python translation runtime (runtime-only since 0.1.5)                 | Python backends, workers, and applications            |
-| `lingva-cli`         | Separate installer for the Rust customer CLI (0.1.9)                  | Python developer tooling and CI                       |
+| `lingva-cli`         | Separate installer for the Rust customer CLI (0.1.10)                  | Python developer tooling and CI                       |
 
 ## Recommended Flow {#recommended-flow}
 

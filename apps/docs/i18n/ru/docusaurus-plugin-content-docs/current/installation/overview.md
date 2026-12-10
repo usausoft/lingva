@@ -13,10 +13,10 @@ import TabItem from '@theme/TabItem';
 
 ## Начало работы {#get-started}
 
-Lingva CLI **0.1.9** доступен в реестрах пакетов и в виде готовых архивов.
-[npm](https://www.npmjs.com/package/@lingva/cli/v/0.1.9) · [PyPI](https://pypi.org/project/lingva-cli/0.1.9/) ·
-[Загрузки на GitHub](https://github.com/usausoft/lingva/releases/tag/cli/v0.1.9) ·
-[SHA256SUMS](https://github.com/usausoft/lingva/releases/download/cli/v0.1.9/SHA256SUMS)
+Lingva CLI **0.1.10** доступен в реестрах пакетов и в виде готовых архивов.
+[npm](https://www.npmjs.com/package/@lingva/cli/v/0.1.10) · [PyPI](https://pypi.org/project/lingva-cli/0.1.10/) ·
+[Загрузки на GitHub](https://github.com/usausoft/lingva/releases/tag/cli/v0.1.10) ·
+[SHA256SUMS](https://github.com/usausoft/lingva/releases/download/cli/v0.1.10/SHA256SUMS)
 
 Установите самостоятельный CLI одним из способов ниже. Он включает собственную
 среду выполнения.
@@ -32,34 +32,34 @@ brew install usausoft/tap/lingva
 
 ### Cargo {#cargo}
 
-Установите инструменты Rust и соберите Lingva CLI **0.1.9** из исходного кода с
-версиями зависимостей из опубликованного `Cargo.lock`. [Релиз на crates.io](https://crates.io/crates/lingva/0.1.9)
+Установите инструменты Rust и соберите Lingva CLI **0.1.10** из исходного кода с
+версиями зависимостей из опубликованного `Cargo.lock`. [Релиз на crates.io](https://crates.io/crates/lingva/0.1.10)
 
 ```bash
-cargo install lingva --version 0.1.9 --locked
+cargo install lingva --version 0.1.10 --locked
 ```
 
 ### Прямые установщики {#direct-installers}
 
-Установщики ниже скачивают движок версии 0.1.9 из публичного канала двоичных
+Установщики ниже скачивают движок версии 0.1.10 из публичного канала двоичных
 файлов npm и проверяют его контрольную сумму.
 
 ```bash
-curl --proto '=https' --tlsv1.2 -LsSf https://unpkg.com/@lingva/cli@0.1.9/lingva-installer.sh |
-  LINGVA_CLI_VERSION=0.1.9 sh
+curl --proto '=https' --tlsv1.2 -LsSf https://unpkg.com/@lingva/cli@0.1.10/lingva-installer.sh |
+  LINGVA_CLI_VERSION=0.1.10 sh
 ```
 
 Windows PowerShell:
 
 ```powershell
-$env:LINGVA_CLI_VERSION = "0.1.9"
-irm https://unpkg.com/@lingva/cli@0.1.9/lingva-installer.ps1 | iex
+$env:LINGVA_CLI_VERSION = "0.1.10"
+irm https://unpkg.com/@lingva/cli@0.1.10/lingva-installer.ps1 | iex
 ```
 
 ### Проверка CLI {#verify-cli}
 
 После установки проверьте версию и список доступных команд для работы с
-документами. Для этого релиза первая команда выводит `lingva 0.1.9`.
+документами. Для этого релиза первая команда выводит `lingva 0.1.10`.
 
 ```bash
 lingva --version
@@ -165,7 +165,7 @@ lingva check
 | `@lingva/docusaurus` | Тонкий адаптер над средой выполнения JS                                            | Сайты Docusaurus и порталы документации                                  |
 | `@lingva/electron`   | Тонкий адаптер над средой выполнения JS                                            | Скрипты preload и интерфейсы renderer в Electron                         |
 | `lingva-sdk`         | Среда выполнения переводов Python (без CLI начиная с 0.1.5)                        | Серверные приложения, фоновые задачи и приложения Python                 |
-| `lingva-cli`         | Отдельный установщик клиентского CLI на Rust (0.1.9)                               | Инструменты разработки Python и CI                                       |
+| `lingva-cli`         | Отдельный установщик клиентского CLI на Rust (0.1.10)                               | Инструменты разработки Python и CI                                       |
 
 ## Рекомендуемый процесс {#recommended-flow}
 
