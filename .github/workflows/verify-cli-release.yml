@@ -1,0 +1,179 @@
+name: Verify public CLI release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published CLI version (for example 0.1.10)
+        required: true
+        type: string
+  pull_request:
+    paths:
+      - .github/workflows/verify-cli-release.yml
+      - scripts/smoke-cli-document.py
+      - scripts/verify-cli-release-assets.mjs
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  version:
+    name: Resolve published CLI version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - id: version
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
+        run: |
+          version="$REQUESTED_VERSION"
+          # A new workflow can run on its PR before workflow_dispatch is available.
+          if [[ -z "$version" ]]; then
+            version="$(curl --fail --silent --show-error --retry 3 --max-time 30 \
+              https://registry.npmjs.org/@lingva%2Fcli/latest | jq -er .version)"
+          fi
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected a stable published CLI version such as 0.1.10." >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Verifying Lingva CLI $version" >> "$GITHUB_STEP_SUMMARY"
+
+  adapters:
+    name: ${{ matrix.channel }} on ${{ matrix.runner }}
+    needs: version
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [npm, PyPI]
+        runner: [ubuntu-latest, windows-latest, macos-15]
+    env:
+      CLI_VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        if: matrix.channel == 'npm'
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install from npm and smoke-test Markdown commands
+        if: matrix.channel == 'npm'
+        run: |
+          prefix="$(mktemp -d)"
+          cd "$prefix"
+          npm install --registry https://registry.npmjs.org --cache "$prefix/cache" \
+            --ignore-scripts=false --no-audit --no-fund "@lingva/cli@$CLI_VERSION"
+          launcher="$prefix/node_modules/.bin/lingva"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            launcher="$launcher.cmd"
+          fi
+          python "$GITHUB_WORKSPACE/scripts/smoke-cli-document.py" "$CLI_VERSION" npm "$launcher"
+      - name: Install from PyPI and smoke-test Markdown commands
+        if: matrix.channel == 'PyPI'
+        run: |
+          prefix="$(mktemp -d)"
+          python -m venv "$prefix/venv"
+          venv_python="$prefix/venv/bin/python"
+          launcher="$prefix/venv/bin/lingva"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            venv_python="$prefix/venv/Scripts/python.exe"
+            launcher="$prefix/venv/Scripts/lingva.exe"
+          fi
+          "$venv_python" -m pip --isolated install --no-cache-dir --index-url https://pypi.org/simple \
+            "lingva-cli==$CLI_VERSION"
+          python scripts/smoke-cli-document.py "$CLI_VERSION" PyPI "$launcher"
+
+  github:
+    name: GitHub binaries and checksums
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLI_VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Verify the five published native archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="cli/v$CLI_VERSION"
+          test "$(gh release view "$tag" --repo usausoft/lingva --json isDraft --jq .isDraft)" = false
+          assets="$(mktemp -d)"
+          gh release download "$tag" --repo usausoft/lingva --dir "$assets" \
+            --pattern 'lingva-*.tar.gz' --pattern 'lingva-*.zip' --pattern SHA256SUMS
+          node scripts/verify-cli-release-assets.mjs "$assets"
+          echo "Verified all five GitHub native archives against SHA256SUMS." >> "$GITHUB_STEP_SUMMARY"
+      - name: Install the public GitHub binary and smoke-test Markdown commands
+        run: |
+          prefix="$(mktemp -d)"
+          release="https://github.com/usausoft/lingva/releases/download/cli/v$CLI_VERSION"
+          curl --fail --location --silent --show-error --retry 3 --max-time 60 \
+            "$release/lingva-installer.sh" --output "$prefix/lingva-installer.sh"
+          LINGVA_CLI_ASSET_BASE_URL="$release" LINGVA_CLI_INSTALL_DIR="$prefix/bin" \
+            LINGVA_CLI_VERSION="$CLI_VERSION" sh "$prefix/lingva-installer.sh"
+          python scripts/smoke-cli-document.py "$CLI_VERSION" GitHub "$prefix/bin/lingva"
+
+  homebrew:
+    name: Homebrew on macOS ARM64
+    needs: version
+    runs-on: macos-15
+    timeout-minutes: 15
+    env:
+      CLI_VERSION: ${{ needs.version.outputs.version }}
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install from the public tap and smoke-test Markdown commands
+        run: |
+          formula=usausoft/tap/lingva
+          brew install "$formula"
+          python scripts/smoke-cli-document.py "$CLI_VERSION" Homebrew "$(brew --prefix "$formula")/bin/lingva"
+
+  cargo:
+    name: Locked Cargo install on Linux
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLI_VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install from crates.io and smoke-test Markdown commands
+        run: |
+          prefix="$(mktemp -d)"
+          CARGO_HOME="$prefix/cargo-home" cargo install lingva --registry crates-io --locked \
+            --version "=$CLI_VERSION" --root "$prefix/install"
+          python scripts/smoke-cli-document.py "$CLI_VERSION" crates.io "$prefix/install/bin/lingva"
