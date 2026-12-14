@@ -475,10 +475,10 @@ pub fn settings_config(base: Option<&Config>, path: &Path) -> Result<Config> {
     }
     if let Some(name) = settings.get("apiKeyEnv") {
         let name = name.as_str().context("apiKeyEnv must be a string.")?;
-        if let Ok(token) = std::env::var(name) {
-            if !token.trim().is_empty() {
-                config.api_key = Some(token);
-            }
+        if let Ok(token) = std::env::var(name)
+            && !token.trim().is_empty()
+        {
+            config.api_key = Some(token);
         }
     }
     Ok(config)
@@ -1070,19 +1070,19 @@ fn approve(args: ApproveArgs) -> Result<u8> {
         path
     };
     if !args.dry_run {
-        if !args.no_mark_approved {
-            if let Some(id) = &args.draft_id {
-                let (url, token) = endpoint(&project.config, &args.endpoint, "authoring")?;
-                let response = LingvaApi::new()?.post_json(&url, &json!({"action":APPROVE_DRAFT,"projectId":project.config.project_id,"environment":args.endpoint.environment.as_deref().unwrap_or(&project.config.environment),"draftId":id,"approvedBy":args.approved_by}), token.as_deref())
-                    .context("Local translation was applied, but hosted approval failed; retry with the same draft ID.")?;
-                if response["ok"] != true
-                    || response["draftId"] != *id
-                    || response["status"] != "approved"
-                {
-                    bail!(
-                        "Local translation was applied, but hosted approval was not confirmed; no publish was attempted."
-                    );
-                }
+        if !args.no_mark_approved
+            && let Some(id) = &args.draft_id
+        {
+            let (url, token) = endpoint(&project.config, &args.endpoint, "authoring")?;
+            let response = LingvaApi::new()?.post_json(&url, &json!({"action":APPROVE_DRAFT,"projectId":project.config.project_id,"environment":args.endpoint.environment.as_deref().unwrap_or(&project.config.environment),"draftId":id,"approvedBy":args.approved_by}), token.as_deref())
+                .context("Local translation was applied, but hosted approval failed; retry with the same draft ID.")?;
+            if response["ok"] != true
+                || response["draftId"] != *id
+                || response["status"] != "approved"
+            {
+                bail!(
+                    "Local translation was applied, but hosted approval was not confirmed; no publish was attempted."
+                );
             }
         }
         if args.push {

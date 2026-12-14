@@ -14,6 +14,7 @@ mod documents;
 mod extraction;
 mod local;
 mod markdown;
+mod mcp;
 mod organization_sso;
 mod project;
 mod resource_files;
@@ -134,6 +135,8 @@ enum Command {
     Sync(SyncArgs),
     /// Validate local translation alignment without writing.
     Check(customer::ValidationArgs),
+    /// Serve read-only localization checks to an MCP client over stdio.
+    Mcp(mcp::McpArgs),
     /// Pull hosted translations using a conflict-safe three-way merge.
     Pull(PullArgs),
     /// Push local translations with an optimistic revision guard.
@@ -392,6 +395,7 @@ fn run(cli: Cli) -> Result<u8> {
             args.output.format,
         ),
         Command::Check(args) => customer::validate(args, true),
+        Command::Mcp(args) => mcp::serve(args).map(|()| EXIT_SUCCESS),
         Command::Pull(args) => run_pull(args),
         Command::Push(args) => run_push(args),
         Command::Customer(command) => customer::run(command),
@@ -717,17 +721,16 @@ fn run_init(mut args: InitArgs) -> Result<u8> {
         ));
     }
     files.extend(generated_files.iter().map(|(file, _)| file.clone()));
-    if !args.force {
-        if let Some(existing) = generated_files
+    if !args.force
+        && let Some(existing) = generated_files
             .iter()
             .map(|(file, _)| file)
             .find(|file| file.exists())
-        {
-            bail!(
-                "Lingva SDK adapter \"{}\" already exists; pass --force to replace it.",
-                existing.display()
-            );
-        }
+    {
+        bail!(
+            "Lingva SDK adapter \"{}\" already exists; pass --force to replace it.",
+            existing.display()
+        );
     }
     if !args.dry_run {
         config::write_document(&path, &document)?;

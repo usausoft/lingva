@@ -17,7 +17,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const DEFAULT_EXTENSIONS: [&str; 6] = ["ts", "tsx", "js", "jsx", "mjs", "cjs"];
+pub(crate) const DEFAULT_EXTENSIONS: [&str; 6] = ["ts", "tsx", "js", "jsx", "mjs", "cjs"];
 const IGNORED_DIRECTORIES: [&str; 6] =
     ["node_modules", ".git", ".lingva", "target", "dist", ".next"];
 
@@ -169,12 +169,12 @@ pub fn keys(source: &str, extension: &str) -> Result<Vec<(String, usize)>> {
     Ok(scan(source, extension, &[])?.keys)
 }
 
-struct Scan {
-    keys: Vec<(String, usize)>,
-    dynamic: Vec<usize>,
+pub(crate) struct Scan {
+    pub keys: Vec<(String, usize)>,
+    pub dynamic: Vec<usize>,
 }
 
-fn scan(source: &str, extension: &str, callees: &[String]) -> Result<Scan> {
+pub(crate) fn scan(source: &str, extension: &str, callees: &[String]) -> Result<Scan> {
     let language = match extension {
         "tsx" => tree_sitter_typescript::LANGUAGE_TSX.into(),
         "ts" => tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into(),
@@ -256,6 +256,20 @@ fn scan(source: &str, extension: &str, callees: &[String]) -> Result<Scan> {
     })
 }
 
+pub(crate) fn configured_callees(policy: &Value) -> Vec<String> {
+    policy
+        .get("callees")
+        .and_then(Value::as_array)
+        .map(|values| {
+            values
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::to_owned)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 pub fn run(args: ExtractArgs) -> Result<u8> {
     let project = args
         .project
@@ -332,17 +346,7 @@ pub fn run(args: ExtractArgs) -> Result<u8> {
     });
     let mut occurrences: BTreeMap<String, Vec<Value>> = BTreeMap::new();
     let callees = if args.callee.is_empty() {
-        policy
-            .get("callees")
-            .and_then(Value::as_array)
-            .map(|values| {
-                values
-                    .iter()
-                    .filter_map(Value::as_str)
-                    .map(str::to_owned)
-                    .collect()
-            })
-            .unwrap_or_default()
+        configured_callees(&policy)
     } else {
         args.callee
     };

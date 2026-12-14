@@ -166,6 +166,7 @@ fn help_exposes_the_portable_customer_surface() {
             "drafts",
             "validate",
             "manifest",
+            "mcp",
             "bundle",
             "publish",
             "invalidate",

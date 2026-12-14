@@ -6,7 +6,7 @@ resolver = "2"
 edition = "2024"
 license = "LicenseRef-Lingva-Proprietary"
 repository = "https://github.com/usausoft/lingva"
-rust-version = "1.85"
+rust-version = "1.90"
 
 [workspace.dependencies]
 anyhow = "1.0"

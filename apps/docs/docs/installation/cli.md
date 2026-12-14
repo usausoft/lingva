@@ -8,6 +8,9 @@ The Rust `lingva` engine owns all customer commands. `@lingva/cli` (npm) and
 `lingva-cli` (Python) install and launch the same engine. `lingva-sdk` is the
 Python application runtime, not the CLI installer.
 
+The [Lingva MCP developer preview](./mcp.md) brings local translation checks
+and bundle fallback reports into a coding assistant.
+
 This reference covers CLI `0.1.10` and the Python runtime SDK `0.1.5`.
 CLI `0.1.10` supports translation file declarations and includes
 `lingva document` for Markdown. Check `lingva --version` and

@@ -143,17 +143,10 @@ fn target_identity(path: &Path) -> Result<PathBuf> {
 
 fn reserved_paths(config: &Config) -> Result<BTreeMap<PathBuf, PathBuf>> {
     let root = config.path.parent().unwrap_or(Path::new("."));
-    let metadata = root.join(
-        config
-            .settings
-            .get("metadataFile")
-            .and_then(Value::as_str)
-            .unwrap_or(crate::project::DEFAULT_METADATA_FILE),
-    );
     let [journal, lock] = crate::transaction::reserved_paths(&config.path);
     [
         config.path.clone(),
-        metadata,
+        config.metadata_path(),
         root.join(crate::state::STATE_FILE),
         journal,
         lock,
@@ -331,14 +324,14 @@ impl<'a> Catalog<'a> {
                                 path.display()
                             );
                         }
-                        if let Some(previous) = owners.insert(key.clone(), index) {
-                            if previous != index {
-                                bail!(
-                                    "Duplicate ownership of translation key {key:?}: {} and {}.",
-                                    owner_paths[&key].display(),
-                                    path.display()
-                                );
-                            }
+                        if let Some(previous) = owners.insert(key.clone(), index)
+                            && previous != index
+                        {
+                            bail!(
+                                "Duplicate ownership of translation key {key:?}: {} and {}.",
+                                owner_paths[&key].display(),
+                                path.display()
+                            );
                         }
                         owner_paths.entry(key).or_insert_with(|| path.clone());
                     }
@@ -524,14 +517,14 @@ impl<'a> Catalog<'a> {
 fn validate_leaf_paths(paths: &BTreeMap<String, impl AsRef<Path>>) -> Result<()> {
     for (key, path) in paths {
         let prefix = format!("{key}.");
-        if let Some((other, other_path)) = paths.range(prefix.clone()..).next() {
-            if other.starts_with(&prefix) {
-                bail!(
-                    "Conflicting translation keys {key:?} and {other:?} in {} and {}.",
-                    path.as_ref().display(),
-                    other_path.as_ref().display(),
-                );
-            }
+        if let Some((other, other_path)) = paths.range(prefix.clone()..).next()
+            && other.starts_with(&prefix)
+        {
+            bail!(
+                "Conflicting translation keys {key:?} and {other:?} in {} and {}.",
+                path.as_ref().display(),
+                other_path.as_ref().display(),
+            );
         }
     }
     Ok(())
