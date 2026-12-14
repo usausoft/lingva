@@ -1,0 +1,17 @@
+{
+  "name": "lingva",
+  "version": "0.1.0",
+  "description": "Review missing translations and locale fallback in a Lingva project.",
+  "author": {
+    "name": "Lingva",
+    "url": "https://lingva.dev"
+  },
+  "homepage": "https://lingva.dev",
+  "repository": "https://github.com/usausoft/lingva",
+  "skills": "./skills/",
+  "mcpServers": "./codex-mcp.json",
+  "interface": {
+    "displayName": "Lingva",
+    "shortDescription": "Review missing translations and locale fallback."
+  }
+}

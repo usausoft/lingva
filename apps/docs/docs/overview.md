@@ -30,7 +30,7 @@ Choose a guide by the task you need to complete. Remote delivery is the recommen
 - [Runtime contracts](/installation/runtime-contracts): lookup, fallback, variants, and artifacts.
 - [CDN delivery](/installation/cdn): authenticated remote loading and caching.
 - [CLI reference](/installation/cli): commands, side effects, and CI behavior.
-- [Lingva MCP developer preview](/installation/mcp) checks a local checkout for missing translations and fallback.
+- [Lingva plugins and MCP preview](/installation/mcp) brings local translation and fallback checks into Codex and Claude Code.
 - [Customer workspace](/workspace): projects, translations, review, and delivery.
 
 ## Try a starter {#try-a-starter}

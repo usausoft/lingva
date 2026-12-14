@@ -2,9 +2,9 @@
 sidebar_position: 11
 ---
 
-# Предварительная версия Lingva MCP
+# Предварительная версия плагинов и MCP Lingva
 
-Помощник по программированию может найти отсутствующие ключи и показать, из какого языка пакет переводов возьмёт каждое сообщение. Проверка выполняется на основе файлов в рабочей копии и работает без учётной записи Lingva.
+Установите Lingva в Codex или Claude Code, чтобы находить отсутствующие переводы и подстановки из резервного языка до открытия pull request. Каждый плагин включает навык `review-localization` и подключается к локальному серверу Lingva MCP. Учётная запись Lingva не нужна.
 
 ## Сборка и подключение {#build-and-connect}
 
@@ -13,6 +13,39 @@ sidebar_position: 11
 ```bash
 cargo build --locked --package lingva
 ```
+
+Для работы плагинов запустите клиент в окружении, где `lingva` доступна через `PATH`. В macOS или Linux подставьте абсолютный путь к своей копии репозитория Lingva.
+
+```bash
+export PATH="/absolute/path/to/lingva/target/debug:$PATH"
+lingva --version
+```
+
+Откройте проект для проверки. Плагин использует `lingva.config.yaml` в корне этого проекта. Если переносимая конфигурация находится в другом месте, [подключите MCP напрямую](#connect-mcp-directly).
+
+## Установка в Codex {#install-in-codex}
+
+Добавьте рабочую копию Lingva как каталог плагинов и установите плагин. Укажите путь к копии, которая содержит плагин.
+
+```bash
+codex plugin marketplace add /absolute/path/to/lingva
+codex plugin add lingva@lingva
+```
+
+Откройте новую сессию в проекте и попросите Codex использовать навык проверки переводов Lingva.
+
+## Установка в Claude Code {#install-in-claude-code}
+
+Выполните эти команды в проекте для проверки. Локальная установка подключает плагин к вашим сессиям в этом проекте.
+
+```bash
+claude plugin marketplace add /absolute/path/to/lingva
+claude plugin install lingva@lingva --scope local
+```
+
+Откройте новую сессию и вызовите `/lingva:review-localization`, указав язык и файлы или ключи для проверки.
+
+## Прямое подключение MCP {#connect-mcp-directly}
 
 Настройте в MCP-клиенте локальный сервер `lingva` с транспортом stdio. Для [Codex](https://developers.openai.com/codex/mcp) добавьте этот блок в `config.toml`.
 

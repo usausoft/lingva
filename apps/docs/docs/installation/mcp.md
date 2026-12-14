@@ -2,9 +2,9 @@
 sidebar_position: 11
 ---
 
-# Lingva MCP developer preview
+# Lingva plugins and MCP developer preview
 
-Use a coding assistant to find missing message keys and see which locale a bundle built from your checkout would use for each key. The preview runs locally and works without a Lingva account.
+Install Lingva in Codex or Claude Code to review missing message keys and locale fallback before opening a pull request. Each plugin bundles a `review-localization` skill and connects to the local Lingva MCP server. The preview works without a Lingva account.
 
 ## Build and connect {#build-and-connect}
 
@@ -13,6 +13,39 @@ Build the candidate CLI from the Lingva checkout with Rust 1.90 or later.
 ```bash
 cargo build --locked --package lingva
 ```
+
+For the plugins, start the client from an environment where `lingva` is on `PATH`. In a macOS or Linux shell, use the following with the absolute path to your Lingva checkout.
+
+```bash
+export PATH="/absolute/path/to/lingva/target/debug:$PATH"
+lingva --version
+```
+
+Open the project you want to check. The plugin uses `lingva.config.yaml` at that project's root. Use [direct MCP setup](#connect-mcp-directly) for a portable config at a custom path.
+
+## Install in Codex {#install-in-codex}
+
+Add the Lingva checkout as a marketplace and install its plugin. Use the path to the checkout that contains the plugin.
+
+```bash
+codex plugin marketplace add /absolute/path/to/lingva
+codex plugin add lingva@lingva
+```
+
+Start a new session in the project and ask Codex to use the Lingva localization review skill.
+
+## Install in Claude Code {#install-in-claude-code}
+
+Run these commands from the project you want to check. The local scope applies the plugin to your sessions in that project.
+
+```bash
+claude plugin marketplace add /absolute/path/to/lingva
+claude plugin install lingva@lingva --scope local
+```
+
+Start a new session and use `/lingva:review-localization` with the locale and the files or keys under review.
+
+## Connect MCP directly {#connect-mcp-directly}
 
 In your MCP client, configure a local stdio server named `lingva`. For [Codex](https://developers.openai.com/codex/mcp), add this to `config.toml`.
 

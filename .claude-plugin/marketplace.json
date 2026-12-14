@@ -1,0 +1,15 @@
+{
+  "name": "lingva",
+  "owner": {
+    "name": "Lingva"
+  },
+  "metadata": {
+    "description": "Lingva tools for reviewing localization changes."
+  },
+  "plugins": [
+    {
+      "name": "lingva",
+      "source": "./plugins/lingva"
+    }
+  ]
+}
