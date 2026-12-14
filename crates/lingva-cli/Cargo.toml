@@ -1,6 +1,6 @@
 [package]
 name = "lingva"
-version = "0.1.10"
+version = "0.1.11"
 description = "Standalone Lingva localization CLI"
 homepage = "https://lingva.dev"
 readme = "README.md"
@@ -24,12 +24,14 @@ dirs.workspace = true
 open.workspace = true
 rand.workspace = true
 reqwest.workspace = true
+rmcp = { version = "3.13.0", default-features = false, features = ["base64", "macros", "server", "transport-io"] }
 semver.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 serde_yaml.workspace = true
 sha2.workspace = true
 tiny_http.workspace = true
+tokio = { version = "1", features = ["net", "rt", "time"] }
 url.workspace = true
 tree-sitter = "0.25.10"
 tree-sitter-typescript = "0.23.2"

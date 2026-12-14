@@ -81,6 +81,20 @@ impl Config {
     pub fn load(path: impl AsRef<Path>) -> Result<Self> {
         let path = absolute_path(path.as_ref())?;
         crate::transaction::recover(&path)?;
+        let document = Self::read_document(&path)?;
+        Self::from_document(path, document)
+    }
+
+    /// Inspect a portable project without recovery or access to credentials.
+    pub fn load_for_inspection(
+        path: &Path,
+        check_inputs: impl FnOnce(&Self) -> Result<()>,
+    ) -> Result<Self> {
+        let document = Self::read_document(path)?;
+        Self::from_document_with(path.to_owned(), document, false, check_inputs)
+    }
+
+    fn read_document(path: &Path) -> Result<ConfigDocument> {
         if matches!(
             path.extension().and_then(|value| value.to_str()),
             Some("ts" | "tsx" | "js" | "mjs" | "cjs")
@@ -89,22 +103,28 @@ impl Config {
                 "Executable JS/TS config requires the npm adapter. Use a portable lingva.config.yaml or JSON config with the standalone engine."
             );
         }
-        let source = fs::read_to_string(&path)
+        let source = fs::read_to_string(path)
             .with_context(|| format!("Lingva config \"{}\" does not exist.", path.display()))?;
         let extension = path.extension().and_then(|value| value.to_str());
-        let document: ConfigDocument = if extension == Some("json") {
-            serde_json::from_str(&source).with_context(|| {
-                format!("Lingva config \"{}\" is not valid JSON.", path.display())
-            })?
+        if extension == Some("json") {
+            serde_json::from_str(&source)
+                .with_context(|| format!("Lingva config \"{}\" is not valid JSON.", path.display()))
         } else {
-            serde_yaml::from_str(&source).with_context(|| {
-                format!("Lingva config \"{}\" is not valid YAML.", path.display())
-            })?
-        };
-        Self::from_document(path, document)
+            serde_yaml::from_str(&source)
+                .with_context(|| format!("Lingva config \"{}\" is not valid YAML.", path.display()))
+        }
     }
 
     pub fn from_document(path: PathBuf, document: ConfigDocument) -> Result<Self> {
+        Self::from_document_with(path, document, true, |_| Ok(()))
+    }
+
+    fn from_document_with(
+        path: PathBuf,
+        document: ConfigDocument,
+        load_credentials: bool,
+        check_inputs: impl FnOnce(&Self) -> Result<()>,
+    ) -> Result<Self> {
         let project_id = non_empty(document.project_id, "projectId")?;
         let environment = non_empty(document.environment, "environment")?;
         // Preserve user order because the first locale is the implicit default,
@@ -172,10 +192,18 @@ impl Config {
         };
         // Environment values deliberately override a checked-in compatibility
         // value. New configs never serialize a secret into `apiKey`.
-        let api_key = env::var(&document.api_key_env)
-            .ok()
-            .filter(|value| !value.trim().is_empty())
-            .or(document.api_key.filter(|value| !value.trim().is_empty()));
+        let (api_url, api_key) = if load_credentials {
+            let api_key = env::var(&document.api_key_env)
+                .ok()
+                .filter(|value| !value.trim().is_empty())
+                .or(document.api_key.filter(|value| !value.trim().is_empty()));
+            (
+                document.api_url.filter(|value| !value.trim().is_empty()),
+                api_key,
+            )
+        } else {
+            (None, None)
+        };
         let config = Self {
             path,
             project_id,
@@ -184,10 +212,11 @@ impl Config {
             default_locale,
             fallback_locale,
             translation_files,
-            api_url: document.api_url.filter(|value| !value.trim().is_empty()),
+            api_url,
             api_key,
             settings: document.settings,
         };
+        check_inputs(&config)?;
         if let Some(files) = config.translation_files.declarations() {
             resource_files::validate_declarations(&config, files)?;
         }
@@ -201,6 +230,15 @@ impl Config {
                 .legacy()
                 .expect("legacy translation file"),
             locale,
+        )
+    }
+
+    pub fn metadata_path(&self) -> PathBuf {
+        self.path.parent().unwrap_or(Path::new(".")).join(
+            self.settings
+                .get("metadataFile")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or(crate::project::DEFAULT_METADATA_FILE),
         )
     }
 

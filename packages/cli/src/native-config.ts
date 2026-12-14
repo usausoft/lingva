@@ -7,6 +7,7 @@ import path from 'node:path';
 const EXECUTABLE_CONFIG = /\.(?:ts|js|mjs|cjs)$/u;
 const CONFIG_OPTION = '--config';
 const DOCUMENT_COMMAND = 'document';
+const MCP_COMMAND = 'mcp';
 const DOCUMENT_SUBCOMMANDS = new Set(['get', 'extract', 'apply']);
 const CONFIG_COMMANDS = new Set([
   'sync',
@@ -120,8 +121,8 @@ export async function prepareNativeArguments(
   const cleanup = async () => {
     await Promise.all(temporaryFiles.map((file) => fs.rm(file, { force: true })));
   };
-  // Help must never evaluate configuration or require project filesystem access.
-  if (args.includes('--help') || args.includes('-h')) {
+  // The MCP engine opens only portable project inputs. Help opens no inputs.
+  if (args[0] === MCP_COMMAND || args.includes('--help') || args.includes('-h')) {
     return { args, cleanup };
   }
   const invocation = randomUUID();

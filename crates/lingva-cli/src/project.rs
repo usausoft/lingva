@@ -73,14 +73,7 @@ impl Project {
         for locale in resources.keys() {
             crate::validate_locales(&config, std::slice::from_ref(locale))?;
         }
-        let metadata_path = config.path.parent().unwrap_or(Path::new(".")).join(
-            config
-                .settings
-                .get("metadataFile")
-                .and_then(Value::as_str)
-                .unwrap_or(DEFAULT_METADATA_FILE),
-        );
-        let mut metadata = local::read_dictionary(&metadata_path)?;
+        let mut metadata = local::read_dictionary(&config.metadata_path())?;
         if let Some(inline) = config.settings.get("keyMetadata") {
             metadata.extend(
                 inline
@@ -312,20 +305,19 @@ impl Project {
                     "Reviewed key has no reviewer.",
                 ));
             }
-            if let Some((namespace, _)) = key.split_once('.') {
-                if metadata
+            if let Some((namespace, _)) = key.split_once('.')
+                && metadata
                     .get("namespace")
                     .and_then(Value::as_str)
                     .is_some_and(|declared| declared != namespace)
-                {
-                    issues.push(issue(
-                        NAMESPACE_MISMATCH,
-                        WARNING,
-                        &key,
-                        None,
-                        "Metadata namespace differs from the key namespace.",
-                    ));
-                }
+            {
+                issues.push(issue(
+                    NAMESPACE_MISMATCH,
+                    WARNING,
+                    &key,
+                    None,
+                    "Metadata namespace differs from the key namespace.",
+                ));
             }
         }
         issues

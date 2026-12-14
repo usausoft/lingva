@@ -39,7 +39,7 @@ const sidebars: SidebarsConfig = {
         'installation/microfrontends',
       ],
     },
-    { type: 'category', label: sections.cli, items: ['installation/cli'] },
+    { type: 'category', label: sections.cli, items: ['installation/cli', 'installation/mcp'] },
     {
       type: 'category',
       label: sections.examples,

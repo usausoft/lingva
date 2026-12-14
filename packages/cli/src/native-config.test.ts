@@ -117,7 +117,7 @@ test('document get discovers the config without treating the key as a path', asy
   });
 });
 
-test('portable arguments and command help never evaluate executable configuration', async () => {
+test('portable arguments, MCP, and help never evaluate executable configuration', async () => {
   await withConfig(async (root, config) => {
     await writeFile(config, 'throw new Error("config evaluated unexpectedly");\n');
     const portable = path.join(root, 'lingva.config.yaml');
@@ -128,6 +128,8 @@ test('portable arguments and command help never evaluate executable configuratio
       ['extract', root, '--project', config, '-h'],
       ['validate', config, '--config', config, '--help'],
       ['document', 'extract', 'legal.terms', '--config', config, '--help'],
+      ['mcp', '--workspace', root, '--config', config],
+      ['mcp', '--workspace', root, `--config=${config}`],
     ]) {
       const prepared = await prepareNativeArguments(args);
       assert.deepEqual(prepared.args, args);

@@ -10,6 +10,36 @@ async function readRepositoryFile(path: string): Promise<string> {
   return readFile(new URL(path, repositoryRoot), 'utf8');
 }
 
+test('both Lingva marketplaces package the same checkout review', async () => {
+  const [codexCatalog, claudeCatalog] = await Promise.all(
+    ['.agents/plugins/marketplace.json', '.claude-plugin/marketplace.json'].map(async (path) =>
+      JSON.parse(await readRepositoryFile(path))
+    )
+  );
+  assert.equal(codexCatalog.name, claudeCatalog.name);
+  const [codexEntry] = codexCatalog.plugins;
+  const [claudeEntry] = claudeCatalog.plugins;
+  assert.equal(codexEntry.name, claudeEntry.name);
+  assert.equal(codexEntry.source.path, claudeEntry.source);
+
+  const root = claudeEntry.source;
+  await assert.rejects(readRepositoryFile(`${root}/plugin.json`), { code: 'ENOENT' });
+  const [codex, claude] = await Promise.all(
+    ['.codex-plugin/plugin.json', '.claude-plugin/plugin.json'].map(async (path) =>
+      JSON.parse(await readRepositoryFile(`${root}/${path}`))
+    )
+  );
+  assert.equal(codex.version, claude.version);
+  assert.equal(codex.skills, './skills/');
+  assert.ok(await readRepositoryFile(`${root}/skills/review-localization/SKILL.md`));
+  const { mcpServers } = JSON.parse(await readRepositoryFile(`${root}/${codex.mcpServers}`));
+  assert.deepEqual(mcpServers.lingva, { command: 'lingva', args: ['mcp', '--workspace', '.'] });
+  assert.deepEqual(claude.mcpServers.lingva, {
+    command: 'lingva',
+    args: ['mcp', '--workspace', '${CLAUDE_PROJECT_DIR}'],
+  });
+});
+
 test('CI supplies existing Algolia secrets to jobs that build public docs', async () => {
   const workflow = await readRepositoryFile('.github/workflows/ci.yml');
   for (const job of ['workspace', 'docs']) {

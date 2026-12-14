@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "lingva": {
+      "command": "lingva",
+      "args": ["mcp", "--workspace", "."]
+    }
+  }
+}
