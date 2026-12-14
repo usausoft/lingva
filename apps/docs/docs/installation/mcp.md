@@ -6,7 +6,7 @@ sidebar_position: 11
 
 Use a coding assistant to find missing message keys and see which locale a bundle built from your checkout would use for each key. The preview runs locally and works without a Lingva account.
 
-## Build and connect
+## Build and connect {#build-and-connect}
 
 Build the candidate CLI from the Lingva checkout with Rust 1.90 or later.
 
@@ -24,7 +24,7 @@ args = ["mcp", "--workspace", "/absolute/path/to/your/project"]
 
 Use the full path to the binary returned by your build. On Windows, the binary is named `lingva.exe`. Set `--workspace` to a checkout you trust. The default config is `lingva.config.yaml` in that directory. To select a portable YAML or JSON config elsewhere in the checkout, append `"--config", "config/lingva.config.json"` to the arguments.
 
-## Try a check
+## Try a check {#try-a-check}
 
 To use the [translation files example](https://github.com/usausoft/lingva/tree/main/examples/file-translations), point the server's workspace at `examples/file-translations` in your checkout. Try this prompt.
 
@@ -34,7 +34,7 @@ The report shows `checkout.pay` as resolved in `ru` and `checkout.refund` as mis
 
 For a pull request, give your assistant the target locale and the changed JS or TS files that are present in your checkout. For example, ask it to check French keys referenced by `src/checkout.tsx`.
 
-## Read the report
+## Read the report {#read-the-report}
 
 The `check_localization` tool takes a configured `locale` plus optional `keys` and `sourceFiles`. When both inputs are omitted it checks project message keys. Use paths relative to the workspace for up to 32 individual JS or TS files. The tool reports dynamic call sites separately because the static scan cannot resolve their keys.
 
