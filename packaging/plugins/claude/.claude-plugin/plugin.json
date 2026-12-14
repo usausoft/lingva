@@ -1,0 +1,11 @@
+{
+  "name": "lingva",
+  "displayName": "Lingva",
+  "description": "Review missing translations and locale fallback in a Lingva project.",
+  "author": {
+    "name": "Lingva",
+    "url": "https://lingva.dev"
+  },
+  "homepage": "https://lingva.dev",
+  "repository": "https://github.com/usausoft/lingva"
+}
