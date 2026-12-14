@@ -50,7 +50,7 @@ function fixture(t) {
   return dir;
 }
 
-test('the entire resolved graph excludes affected glob/minimatch/forge releases', () => {
+test('the entire resolved graph excludes affected glob, minimatch, forge, and css-what releases', () => {
   const graphs = parseAllDocuments(readFileSync(at('pnpm-lock.yaml'), 'utf8')).map((doc) => {
     assert.deepEqual(doc.errors, []);
     return doc.toJSON();
@@ -58,7 +58,7 @@ test('the entire resolved graph excludes affected glob/minimatch/forge releases'
   let checked = 0;
   for (const graph of graphs)
     for (const name of Object.keys(graph.packages ?? {})) {
-      const match = /^(glob|minimatch|node-forge)@(\d+\.\d+\.\d+)$/.exec(name);
+      const match = /^(glob|minimatch|node-forge|css-what)@(\d+\.\d+\.\d+)$/.exec(name);
       if (!match) continue;
       const major = Number(match[2].split('.')[0]);
       if (match[1] === 'glob' && major >= 9) {
@@ -73,9 +73,44 @@ test('the entire resolved graph excludes affected glob/minimatch/forge releases'
         assert.equal(match[2], '1.4.4');
         checked++;
       }
+      if (match[1] === 'css-what') {
+        assert.equal(match[2], '8.1.0');
+      }
     }
   assert.ok(checked >= 3);
   assert.equal(version(nuxt), '4.6.4');
+});
+
+test('the installed CommonJS selector and SVG tools load the patched CSS parser', () => {
+  const docs = from(at('apps/docs/package.json'), '@docusaurus/core');
+  const htmlPlugin = from(docs, 'html-webpack-plugin');
+  const renderer = from(from(htmlPlugin, 'pretty-error'), 'renderkid');
+  const svgLoader = from(docs, '@svgr/webpack');
+  const svgPlugin = from(svgLoader, '@svgr/plugin-svgo');
+  const legacySvgo = from(svgPlugin, 'svgo');
+  const webpack = from(docs, 'webpack');
+  const modernSvgo = from(from(webpack, 'minimizer-webpack-plugin'), 'svgo');
+  const selector = '.card > .title';
+  const markup = '<div class="card"><span class="title" id="inside"></span></div><span class="title"></span>';
+  const document = loaded(from(renderer, 'htmlparser2')).parseDocument(markup);
+
+  for (const consumer of [renderer, legacySvgo, modernSvgo]) {
+    const cssSelect = from(consumer, 'css-select');
+    assert.equal(version(from(cssSelect, 'css-what')), '8.1.0');
+    const selected = loaded(cssSelect).selectAll(selector, document.children);
+    assert.deepEqual(
+      selected.map((element) => element.attribs.id),
+      ['inside']
+    );
+  }
+
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg"><style>.card > .title{fill:red}</style><g class="card"><rect class="title" width="10" height="10"/></g></svg>';
+  for (const optimizer of [legacySvgo, modernSvgo]) {
+    assert.equal(version(from(optimizer, 'css-what')), '8.1.0');
+    const result = loaded(optimizer).optimize(svg, { plugins: ['inlineStyles'] });
+    assert.match(result.data, /<rect[^>]*style="fill:red"/u);
+  }
 });
 
 for (const [i, manifest] of globPaths.entries())
