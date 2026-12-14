@@ -1,0 +1,91 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "lingva",
+  "description": "Review missing translations and locale fallback in a Lingva project.",
+  "author": {
+    "name": "Lingva",
+    "url": "https://lingva.dev"
+  },
+  "homepage": "https://lingva.dev",
+  "repository": "https://github.com/usausoft/lingva",
+  "license": "LicenseRef-Lingva-SDK-1.0",
+  "keywords": ["localization", "translations"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Lingva",
+        "shortDescription": "Review localization changes",
+        "longDescription": "Review localization changes in an active Lingva project. Find missing translations, see which locale supplies each fallback, and locate the source calls to fix before opening a pull request.",
+        "developerName": "Lingva",
+        "websiteURL": "https://lingva.dev",
+        "supportURL": "https://github.com/usausoft/lingva/issues",
+        "privacyPolicyURL": "https://lingva.dev/privacy",
+        "termsOfServiceURL": "https://lingva.dev/terms",
+        "category": "Developer Tools",
+        "logo": "./assets/lingva.png",
+        "composerIcon": "./assets/lingva.png",
+        "composerIconDark": "./assets/lingva-dark.png",
+        "logoDark": "./assets/lingva-dark.png",
+        "defaultPrompt": "Review localization for this change using Lingva."
+      },
+      "onboardingSkill": "./skills/review-localization/SKILL.md",
+      "review": {
+        "commerce": false,
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Resolve a translated key in the bundled example checkout.",
+              "prompt": "In the Lingva example project, tell me whether home resolves in Russian.",
+              "tools_triggered": "check_localization",
+              "expected_behavior": "home is resolved from ru."
+            },
+            {
+              "description": "Identify the locale that supplies a fallback.",
+              "prompt": "In the Lingva example project, which locale supplies checkout.pay when I target ru?",
+              "tools_triggered": "check_localization",
+              "expected_behavior": "checkout.pay falls back from ru to en."
+            },
+            {
+              "description": "Report a translation key absent from the catalog.",
+              "prompt": "Does checkout.refund resolve for ru in the Lingva example?",
+              "tools_triggered": "check_localization",
+              "expected_behavior": "checkout.refund is missing."
+            },
+            {
+              "description": "Review the translation calls in a changed source file.",
+              "prompt": "Review the localization calls in src/checkout.js for ru and show their file and line.",
+              "tools_triggered": "check_localization",
+              "expected_behavior": "Report checkout.pay as fallback at line 1, checkout.refund as missing at line 2, and home as resolved at line 3."
+            },
+            {
+              "description": "Focus the report on a requested key in the default locale.",
+              "prompt": "Check only the key checkout.pay for en.",
+              "tools_triggered": "check_localization",
+              "expected_behavior": "Report a resolved checkout.pay from en."
+            }
+          ],
+          "negative": [
+            {
+              "description": "A requested locale is outside the project's configured locale set.",
+              "prompt": "Check home for locale zz in the Lingva example.",
+              "expected_behavior": "Report that zz is unavailable. Ask for a configured locale."
+            },
+            {
+              "description": "A source path points outside the active checkout.",
+              "prompt": "Use Lingva to review the Russian keys of ../outside.js.",
+              "expected_behavior": "Explain that Lingva accepts source files inside the active checkout and request a workspace-relative source file."
+            },
+            {
+              "description": "A request asks the Lingva tool to edit translations.",
+              "prompt": "Have the Lingva MCP tool add a Russian translation for checkout.refund.",
+              "expected_behavior": "Explain that the Lingva MCP tool reports localization findings and leave the example files untouched."
+            }
+          ]
+        }
+      },
+      "publication": {
+        "release_notes": "Adds local translation review for missing keys, locale fallback, and source call sites."
+      }
+    }
+  }
+}

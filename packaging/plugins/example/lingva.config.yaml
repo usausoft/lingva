@@ -1,0 +1,6 @@
+projectId: directory-example
+locales: [en, ru]
+defaultLocale: en
+fallbackLocale: en
+translationFiles:
+  - path: locales/{locale}.json
