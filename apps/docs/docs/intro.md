@@ -7,6 +7,8 @@ slug: /
 
 Lingva provides translation runtimes, a customer CLI, and portable translation resources. Start with Remote: manage translations in Lingva and deliver published bundles to your application. Local remains a fallback for offline delivery.
 
+**New to the hosted workspace?** [Watch the video walkthroughs](./workspace.md#video-onboarding) to set up a project, review translations, and find the settings for connecting your app.
+
 <span id="what-is-broken-today" />
 <span id="what-lingva-aims-to-provide" />
 <span id="current-mvp" />
