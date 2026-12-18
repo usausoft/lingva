@@ -10,6 +10,18 @@ Use `/app` to manage projects and translation delivery; use the
 This page describes implemented features. A deployment may disable optional
 email, billing, authoring, promotion, or delivery integrations.
 
+## Video onboarding {#video-onboarding}
+
+Follow four short walkthroughs recorded in the Lingva workspace. The videos
+are in English. Start with lesson 1, or jump straight to the task you need.
+
+1. [Set up a project and choose its languages](https://www.youtube.com/watch?v=tPGWpibV53E).
+2. [Review translation drafts and preview a release](https://www.youtube.com/watch?v=j5ewUKmY9cw).
+3. [Check a published translation release](https://www.youtube.com/watch?v=NMs-GWQdJm4).
+4. [Find the settings for connecting a React app](https://www.youtube.com/watch?v=vDEW36Oya2U).
+
+[Open the Lingva Onboarding playlist on YouTube](https://www.youtube.com/playlist?list=PLEt3Vr8EIau0), or follow the written steps below.
+
 ## Account and access {#account-and-access}
 
 Sign up/sign in using the platform's Cognito flow. Confirmation and password
